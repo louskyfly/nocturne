@@ -41,7 +41,11 @@ function GithubMark({ size = 16 }: { size?: number }) {
 function ProjectCover({ project, index }: { project: Project; index: number }) {
   return (
     <span
-      className={cx('project-cover', `project-pattern-${project.pattern}`)}
+      className={cx(
+        'project-cover',
+        `project-pattern-${project.pattern}`,
+        project.image && 'has-image',
+      )}
       style={{ ['--project-accent' as string]: project.accent }}
     >
       {project.image ? (
