@@ -2,7 +2,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const base = process.env.GITHUB_ACTIONS === 'true' ? '/feuillets/' : '/'
+const base =
+  process.env.VITE_BASE ??
+  (process.env.GITHUB_ACTIONS === 'true' ? '/feuillets/' : '/')
 
 // https://vite.dev/config/
 export default defineConfig({

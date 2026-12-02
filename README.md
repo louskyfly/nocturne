@@ -54,11 +54,19 @@ La carte utilise OpenStreetMap pour l’affichage et Nominatim pour la recherche
 
 ## Déploiement
 
-Le projet est prêt pour GitHub Pages via GitHub Actions. Le workflow `.github/workflows/deploy.yml` construit l’application et publie `dist`.
+L’application est publiée sur GitHub Pages :
 
-En environnement GitHub Actions, Vite utilise automatiquement le base path `/feuillets/`. Une fois publiée, l’application est accessible sur :
+**https://louskyfly.github.io/feuillets/**
 
-`https://louskyfly.github.io/feuillets/`
+Pour republier après une modification :
+
+```bash
+npm run deploy:pages
+```
+
+La commande construit l’application avec le base path `/feuillets/`, puis publie `dist` sur la branche `gh-pages`. La source Pages du dépôt doit pointer vers cette branche (dossier racine).
+
+Un workflow GitHub Actions prêt à l’emploi se trouve dans `deploy/github-pages.yml`. Pour l’activer, copiez-le dans `.github/workflows/deploy.yml` avec un jeton GitHub disposant du scope `workflow`.
 
 ## Structure
 
