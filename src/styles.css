@@ -4705,6 +4705,11 @@ input[type='range']::-moz-range-thumb {
   background: rgba(104, 86, 62, 0.08);
 }
 
+.project-private {
+  color: var(--muted-light);
+  cursor: default;
+}
+
 .project-card-body > p {
   margin-top: 5px;
   font-size: 11px;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpRight, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, LayoutGrid, List, Lock, Search, SlidersHorizontal } from 'lucide-react'
 import {
   PROJECTS,
   PROJECT_CATEGORIES,
@@ -67,17 +67,23 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
       <div className="project-card-body">
         <div className="project-card-heading">
           <h3>{project.title}</h3>
-          <a
-            className="project-repo-link"
-            href={project.repo}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Voir le code de ${project.title} sur GitHub`}
-            title="Voir le code sur GitHub"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <GithubMark size={15} />
-          </a>
+          {project.private ? (
+            <span className="project-repo-link project-private" title="Dépôt privé">
+              <Lock size={14} strokeWidth={1.7} />
+            </span>
+          ) : (
+            <a
+              className="project-repo-link"
+              href={project.repo}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Voir le code de ${project.title} sur GitHub`}
+              title="Voir le code sur GitHub"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <GithubMark size={15} />
+            </a>
+          )}
         </div>
         <p>{project.description}</p>
         <div className="project-card-meta">
@@ -114,14 +120,20 @@ function ProjectRow({ project }: { project: Project }) {
       </div>
       <div className="project-row-side">
         <span>{project.language}</span>
-        <a
-          href={project.repo}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Voir le code de ${project.title} sur GitHub`}
-        >
-          <GithubMark size={15} />
-        </a>
+        {project.private ? (
+          <span className="project-private" title="Dépôt privé">
+            <Lock size={14} strokeWidth={1.7} />
+          </span>
+        ) : (
+          <a
+            href={project.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Voir le code de ${project.title} sur GitHub`}
+          >
+            <GithubMark size={15} />
+          </a>
+        )}
       </div>
     </article>
   )
