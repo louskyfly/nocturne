@@ -1,0 +1,21 @@
+import { chromium } from 'playwright'
+import path from 'node:path'
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true })
+await page.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle' })
+await page.waitForSelector('.library')
+await page.locator('.notebook-cover-button').first().click()
+await page.waitForSelector('.notebook-screen')
+await page.waitForTimeout(1000)
+await page.screenshot({ path: path.resolve('.openchamber/ipad-landscape.png') })
+await page.locator('.page-indicator').click()
+await page.waitForSelector('.pages-panel')
+await page.locator('.page-thumb').nth(1).click()
+await page.waitForTimeout(1400)
+await page.screenshot({ path: path.resolve('.openchamber/ipad-content.png') })
+await page.locator('button.btn-edit').click()
+await page.waitForTimeout(700)
+await page.screenshot({ path: path.resolve('.openchamber/ipad-edit.png') })
+console.log('done')
+await browser.close()
