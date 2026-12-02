@@ -17,4 +17,4 @@ console.log('→ Construction pour https://louskyfly.github.io/feuillets/')
 run('npm', ['run', 'build'], { VITE_BASE: '/feuillets/' })
 
 console.log('→ Publication de dist sur la branche gh-pages')
-run('npx', ['gh-pages', '-d', 'dist', '--dotfiles', '-m', 'Deploy Feuillets'])
+run('npx', ['gh-pages', '-d', 'dist', '--dotfiles'])
