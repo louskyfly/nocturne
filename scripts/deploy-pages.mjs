@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+﻿import { spawnSync } from 'node:child_process'
 
 const isWindows = process.platform === 'win32'
 
@@ -13,8 +13,8 @@ function run(command, args, env = {}) {
   }
 }
 
-console.log('→ Construction pour https://louskyfly.github.io/feuillets/')
-run('npm', ['run', 'build'], { VITE_BASE: '/feuillets/' })
+console.log('→ Construction pour https://louskyfly.github.io/nocturne/')
+run('npm', ['run', 'build'], { VITE_BASE: '/nocturne/' })
 
 console.log('→ Publication de dist sur la branche gh-pages')
 run('npx', ['gh-pages', '-d', 'dist', '--dotfiles'])

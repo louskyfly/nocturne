@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { StoreProvider, useStore } from './lib/store'
+import { ProjectLibraryProvider, useProjectLibrary } from './lib/projectsStore'
 import { ToastProvider } from './components/Ui'
 import { Library } from './components/Library'
 import { MapView } from './components/MapView'
@@ -16,7 +17,6 @@ import { TimelineView } from './components/TimelineView'
 import { SearchView } from './components/SearchView'
 import { NotebookView } from './components/NotebookView'
 import { ProjectsView } from './components/ProjectsView'
-import { PROJECTS } from './data/projects'
 
 type Route =
   | { name: 'library' }
@@ -58,16 +58,17 @@ function navigate(path: string) {
 
 function GlobalHeader({ route }: { route: Route }) {
   const store = useStore()
+  const { projects } = useProjectLibrary()
   const isSearch = route.name === 'search'
   return (
     <header className="app-header">
       <button type="button" className="brand" onClick={() => navigate('/')}>
         <span className="brand-mark" aria-hidden="true">
-          F
+          N
         </span>
         <span className="brand-text">
-          <strong>Feuillets</strong>
-          <small>carnets de souvenirs</small>
+          <strong>Nocturne</strong>
+          <small>carnets & projets</small>
         </span>
       </button>
       <nav className="app-nav" aria-label="Navigation principale">
@@ -107,7 +108,7 @@ function GlobalHeader({ route }: { route: Route }) {
       <div className="app-header-actions">
         <span className="app-header-count">
           {route.name === 'projects'
-            ? `${PROJECTS.length} projets`
+            ? `${projects.length} projets`
             : `${store.notebooks.length} ${store.notebooks.length > 1 ? 'carnets' : 'carnet'}`}
         </span>
         <button
@@ -140,12 +141,12 @@ function Shell() {
 
   useEffect(() => {
     const titles: Record<Route['name'], string> = {
-      library: 'Feuillets — Carnets de souvenirs',
-      notebook: 'Carnet — Feuillets',
-      map: 'Carte des souvenirs — Feuillets',
-      timeline: 'Chronologie — Feuillets',
-      search: 'Recherche — Feuillets',
-      projects: 'Projets — Feuillets',
+      library: 'Nocturne — Carnets & projets',
+      notebook: 'Carnet — Nocturne',
+      map: 'Carte des souvenirs — Nocturne',
+      timeline: 'Chronologie — Nocturne',
+      search: 'Recherche — Nocturne',
+      projects: 'Projets — Nocturne',
     }
     document.title = titles[route.name]
   }, [route.name])
@@ -213,7 +214,9 @@ export default function App() {
   return (
     <ToastProvider>
       <StoreProvider>
-        <Shell />
+        <ProjectLibraryProvider>
+          <Shell />
+        </ProjectLibraryProvider>
       </StoreProvider>
     </ToastProvider>
   )

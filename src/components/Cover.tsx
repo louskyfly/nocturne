@@ -80,7 +80,7 @@ export function Cover({
       </div>
       <div className="cover-footer">
         <span>{formatDate(notebook.createdAt, 'month')}</span>
-        <span className="cover-footer-mark">Feuillets</span>
+        <span className="cover-footer-mark">Nocturne</span>
       </div>
       <div className="cover-ribbon" aria-hidden="true" />
     </div>

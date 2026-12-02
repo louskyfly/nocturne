@@ -1,13 +1,24 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpRight, LayoutGrid, List, Lock, Search, SlidersHorizontal } from 'lucide-react'
 import {
-  PROJECTS,
+  ArrowUpRight,
+  LayoutGrid,
+  List,
+  Loader2,
+  Lock,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react'
+import {
   PROJECT_CATEGORIES,
-  PROJECTS_SYNCED_AT,
   type Project,
   type ProjectCategory,
 } from '../data/projects'
-import { cx, formatDate, plural } from '../lib/utils'
+import { useProjectLibrary } from '../lib/projectsStore'
+import { inferCategory } from '../lib/projects'
+import { Modal } from './Ui'
+import { cx, formatDate, formatUpdated, plural } from '../lib/utils'
 
 type SortMode = 'selection' | 'recent' | 'alpha'
 type ViewMode = 'grid' | 'list'
@@ -33,7 +44,19 @@ function ProjectCover({ project, index }: { project: Project; index: number }) {
       className={cx('project-cover', `project-pattern-${project.pattern}`)}
       style={{ ['--project-accent' as string]: project.accent }}
     >
+      {project.image ? (
+        <img
+          className="project-cover-image"
+          src={project.image}
+          alt=""
+          loading="lazy"
+          onError={(event) => {
+            event.currentTarget.style.display = 'none'
+          }}
+        />
+      ) : null}
       <span className="project-cover-grain" aria-hidden="true" />
+      <span className="project-cover-veil" aria-hidden="true" />
       <span className="project-cover-top">
         <span className="project-index">{String(index + 1).padStart(2, '0')}</span>
         <span className="project-category">{project.category}</span>
@@ -92,6 +115,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
           <span>{project.language}</span>
           <span className="meta-dot" aria-hidden="true" />
           <span>{formatDate(project.updatedAt, 'short')}</span>
+          {project.archived ? <span className="project-archived">archivé</span> : null}
         </div>
       </div>
     </article>
@@ -139,21 +163,128 @@ function ProjectRow({ project }: { project: Project }) {
   )
 }
 
+function CategoryModal({
+  open,
+  onClose,
+}: {
+  open: boolean
+  onClose: () => void
+}) {
+  const { projects, overrides, setCategory, resetAllCategories } = useProjectLibrary()
+  const [query, setQuery] = useState('')
+
+  const visible = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase('fr-FR')
+    if (!normalized) return projects
+    return projects.filter((project) =>
+      `${project.title} ${project.description} ${project.category}`
+        .toLocaleLowerCase('fr-FR')
+        .includes(normalized),
+    )
+  }, [projects, query])
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      eyebrow="Classement manuel"
+      title="Ranger la bibliothèque"
+      width="760px"
+      footer={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={resetAllCategories}>
+            <RotateCcw size={15} strokeWidth={1.7} /> Tout remettre en automatique
+          </button>
+          <button type="button" className="btn btn-primary" onClick={onClose}>
+            Terminer
+          </button>
+        </>
+      }
+    >
+      <div className="organizer">
+        <p className="organizer-intro">
+          Les nouveaux projets sont classés automatiquement selon leur nom, leurs sujets et leur
+          description. Vous pouvez fixer une catégorie à la main : ce choix sera conservé pour les
+          prochaines synchronisations.
+        </p>
+        <div className="organizer-search">
+          <Search size={15} strokeWidth={1.7} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Filtrer les projets…"
+            aria-label="Filtrer les projets à classer"
+          />
+        </div>
+        <div className="organizer-list">
+          {visible.map((project) => {
+            const manual = overrides[project.id]
+            const automatic =
+              project.autoCategory ??
+              inferCategory({
+                id: project.id,
+                title: project.title,
+                description: project.description,
+                topics: project.topics,
+                language: project.language,
+              })
+            return (
+              <div key={project.id} className="organizer-row">
+                <div className="organizer-project">
+                  <span className="organizer-dot" style={{ background: project.accent }} />
+                  <div>
+                    <strong>{project.title}</strong>
+                    <small>
+                      {manual
+                        ? `Manuel · automatique : ${automatic}`
+                        : `Automatique · ${automatic}`}
+                    </small>
+                  </div>
+                </div>
+                <select
+                  className="select organizer-select"
+                  value={manual ?? ''}
+                  onChange={(event) =>
+                    setCategory(
+                      project.id,
+                      (event.target.value || null) as ProjectCategory | null,
+                    )
+                  }
+                  aria-label={`Catégorie de ${project.title}`}
+                >
+                  <option value="">Automatique ({automatic})</option>
+                  {PROJECT_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 export function ProjectsView() {
+  const { projects, syncing, lastSynced, error, sync, overrides } = useProjectLibrary()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<ProjectCategory | 'all'>('all')
-  const [sort, setSort] = useState<SortMode>('selection')
+  const [sort, setSort] = useState<SortMode>('recent')
   const [view, setView] = useState<ViewMode>('grid')
+  const [organizeOpen, setOrganizeOpen] = useState(false)
 
   const counts = useMemo(() => {
     const map = new Map<string, number>()
-    PROJECTS.forEach((project) => map.set(project.category, (map.get(project.category) ?? 0) + 1))
+    projects.forEach((project) => map.set(project.category, (map.get(project.category) ?? 0) + 1))
     return map
-  }, [])
+  }, [projects])
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('fr-FR')
-    let list = PROJECTS.filter((project) => {
+    let list = projects.filter((project) => {
       if (category !== 'all' && project.category !== category) return false
       if (!normalized) return true
       return [
@@ -174,9 +305,10 @@ export function ProjectsView() {
       list = [...list].sort((a, b) => a.title.localeCompare(b.title, 'fr-FR'))
     }
     return list
-  }, [query, category, sort])
+  }, [projects, query, category, sort])
 
-  const languages = useMemo(() => new Set(PROJECTS.map((project) => project.language)).size, [])
+  const languages = useMemo(() => new Set(projects.map((project) => project.language)).size, [projects])
+  const manualCount = Object.keys(overrides).length
 
   return (
     <div className="projects-screen">
@@ -202,14 +334,37 @@ export function ProjectsView() {
               <GithubMark size={17} /> Voir le GitHub
             </a>
             <span className="projects-sync-note">
-              {plural(PROJECTS.length, 'projet')} · {languages} langages · synchronisé le{' '}
-              {formatDate(PROJECTS_SYNCED_AT, 'short')}
+              {plural(projects.length, 'projet')} · {languages} langages · actualisé{' '}
+              {formatUpdated(lastSynced)}
             </span>
+          </div>
+          <div className="projects-live-status">
+            <span className={cx('live-dot', syncing && 'is-pulsing')} />
+            <span title={error ?? undefined}>
+              {syncing
+                ? 'Synchronisation GitHub…'
+                : error
+                  ? 'Mise à jour automatique · nouvelle tentative bientôt'
+                  : 'Mise à jour automatique activée'}
+            </span>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => void sync({ force: true })}
+              disabled={syncing}
+            >
+              {syncing ? (
+                <Loader2 size={13} className="spin" />
+              ) : (
+                <RefreshCw size={13} strokeWidth={1.7} />
+              )}
+              Synchroniser
+            </button>
           </div>
         </div>
         <div className="projects-hero-index">
           <div>
-            <strong>{String(PROJECTS.length).padStart(2, '0')}</strong>
+            <strong>{String(projects.length).padStart(2, '0')}</strong>
             <span>projets en ligne</span>
           </div>
           <div className="projects-hero-categories">
@@ -234,14 +389,23 @@ export function ProjectsView() {
           />
         </div>
         <div className="projects-toolbar-actions">
+          <button
+            type="button"
+            className="btn btn-outline btn-small organizer-button"
+            onClick={() => setOrganizeOpen(true)}
+          >
+            <SlidersHorizontal size={15} strokeWidth={1.7} />
+            Ranger
+            {manualCount ? <span className="organizer-count">{manualCount}</span> : null}
+          </button>
           <select
             className="select"
             value={sort}
             onChange={(event) => setSort(event.target.value as SortMode)}
             aria-label="Trier les projets"
           >
-            <option value="selection">Sélection</option>
             <option value="recent">Plus récents</option>
+            <option value="selection">Sélection</option>
             <option value="alpha">A → Z</option>
           </select>
           <div className="view-toggle" role="group" aria-label="Affichage">
@@ -273,7 +437,7 @@ export function ProjectsView() {
           className={cx('chip', category === 'all' && 'is-active')}
           onClick={() => setCategory('all')}
         >
-          Tous <span>{PROJECTS.length}</span>
+          Tous <span>{projects.length}</span>
         </button>
         {PROJECT_CATEGORIES.map((item) => (
           <button
@@ -286,7 +450,7 @@ export function ProjectsView() {
           </button>
         ))}
         <span className="projects-result-count">
-          {filtered.length === PROJECTS.length
+          {filtered.length === projects.length
             ? 'La collection complète'
             : `${filtered.length} ${filtered.length > 1 ? 'projets' : 'projet'}`}
         </span>
@@ -314,7 +478,7 @@ export function ProjectsView() {
             <ProjectCard
               key={project.id}
               project={project}
-              index={PROJECTS.findIndex((item) => item.id === project.id)}
+              index={projects.findIndex((item) => item.id === project.id)}
             />
           ))}
         </div>
@@ -328,10 +492,16 @@ export function ProjectsView() {
 
       <footer className="projects-footer">
         <span>Collection personnelle · github.com/louskyfly</span>
-        <a href="https://github.com/louskyfly?tab=repositories" target="_blank" rel="noopener noreferrer">
+        <a
+          href="https://github.com/louskyfly?tab=repositories"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           Parcourir les dépôts <ArrowUpRight size={13} strokeWidth={1.7} />
         </a>
       </footer>
+
+      <CategoryModal open={organizeOpen} onClose={() => setOrganizeOpen(false)} />
     </div>
   )
 }

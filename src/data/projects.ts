@@ -15,6 +15,9 @@ export interface Project {
   year: string
   private: boolean
   pattern: number
+  image?: string
+  archived?: boolean
+  autoCategory?: ProjectCategory
 }
 
 export const PROJECT_CATEGORIES: ProjectCategory[] = ['Jeux', 'Pédagogie', 'Outils', 'Explorations']
@@ -41,7 +44,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-12-01",
     "year": "2026",
     "private": false,
-    "pattern": 0
+    "pattern": 0,
+    "image": "projects/trafic.jpg"
   },
   {
     "id": "nightdrive-dj-station",
@@ -49,7 +53,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Deux platines, un mur d’images.",
     "description": "Table de mixage DJ avec deux decks, un mixer et un mur visuel réparti sur plusieurs appareils, entièrement local.",
     "category": "Outils",
-    "accent": "#4d4f62",
+    "accent": "#4d453d",
     "url": "https://louskyfly.github.io/nightdrive-dj-station/",
     "repo": "https://github.com/louskyfly/nightdrive-dj-station",
     "language": "JavaScript",
@@ -57,7 +61,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-12-01",
     "year": "2026",
     "private": false,
-    "pattern": 1
+    "pattern": 1,
+    "image": "projects/nightdrive-dj-station.jpg"
   },
   {
     "id": "regie-lycee",
@@ -94,7 +99,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-30",
     "year": "2026",
     "private": false,
-    "pattern": 3
+    "pattern": 3,
+    "image": "projects/le-dernier-bunker.jpg"
   },
   {
     "id": "enquete-cites-grecques",
@@ -110,7 +116,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-27",
     "year": "2026",
     "private": false,
-    "pattern": 0
+    "pattern": 0,
+    "image": "projects/enquete-cites-grecques.jpg"
   },
   {
     "id": "kleo",
@@ -126,7 +133,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-22",
     "year": "2026",
     "private": false,
-    "pattern": 1
+    "pattern": 1,
+    "image": "projects/kleo.jpg"
   },
   {
     "id": "historia-studio",
@@ -142,7 +150,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-25",
     "year": "2026",
     "private": true,
-    "pattern": 2
+    "pattern": 2,
+    "image": "projects/historia-studio.jpg"
   },
   {
     "id": "mecanique-9",
@@ -158,7 +167,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-12-01",
     "year": "2026",
     "private": false,
-    "pattern": 3
+    "pattern": 3,
+    "image": "projects/mecanique-9.jpg"
   },
   {
     "id": "voyage",
@@ -166,7 +176,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Une collection d’instants.",
     "description": "Un carnet d'exploration visuelle, entre cartes, images et souvenirs.",
     "category": "Explorations",
-    "accent": "#5b716a",
+    "accent": "#5c6656",
     "url": "https://louskyfly.github.io/voyage/",
     "repo": "https://github.com/louskyfly/voyage",
     "language": "JavaScript",
@@ -206,7 +216,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-27",
     "year": "2026",
     "private": false,
-    "pattern": 2
+    "pattern": 2,
+    "image": "projects/studio.jpg"
   },
   {
     "id": "enquete-regimes-totalitaires",
@@ -230,7 +241,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Le bon cours, au bon moment.",
     "description": "Une alarme Android autonome qui suit l'emploi du temps EcoleDirecte. Pas de PC, pas d'oubli.",
     "category": "Outils",
-    "accent": "#5b5b6f",
+    "accent": "#57493f",
     "url": "https://louskyfly.github.io/reveil-ecoledirecte-android/",
     "repo": "https://github.com/louskyfly/reveil-ecoledirecte-android",
     "language": "Java",
@@ -264,7 +275,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-16",
     "year": "2026",
     "private": false,
-    "pattern": 1
+    "pattern": 1,
+    "image": "projects/loup-garou.jpg"
   },
   {
     "id": "metro-rush",
@@ -280,7 +292,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-16",
     "year": "2026",
     "private": false,
-    "pattern": 2
+    "pattern": 2,
+    "image": "projects/metro-rush.jpg"
   },
   {
     "id": "photo-map",
@@ -304,7 +317,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Un point de départ pour tout le reste.",
     "description": "Un hub personnel pour rassembler ses outils, ses liens et ses projets.",
     "category": "Outils",
-    "accent": "#4a515c",
+    "accent": "#4b443d",
     "url": "https://louskyfly.github.io/nexus-personal-hub/",
     "repo": "https://github.com/louskyfly/nexus-personal-hub",
     "language": "JavaScript",
@@ -317,7 +330,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-07",
     "year": "2026",
     "private": false,
-    "pattern": 0
+    "pattern": 0,
+    "image": "projects/nexus-personal-hub.jpg"
   },
   {
     "id": "salle-de-jeux",
@@ -341,7 +355,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Le ciel au bout du doigt.",
     "description": "Un simulateur de vol dans le navigateur, pilotable au doigt sur iPad.",
     "category": "Jeux",
-    "accent": "#526c6c",
+    "accent": "#55584a",
     "url": "https://louskyfly.github.io/vol-libre/",
     "repo": "https://github.com/louskyfly/vol-libre",
     "language": "JavaScript",
@@ -349,7 +363,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-12",
     "year": "2026",
     "private": false,
-    "pattern": 2
+    "pattern": 2,
+    "image": "projects/vol-libre.jpg"
   },
   {
     "id": "base-spatiale",
@@ -357,7 +372,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Survivre aux confins du système.",
     "description": "Survie et construction en pixel art dans une base isolée de l’espace.",
     "category": "Jeux",
-    "accent": "#4c5d66",
+    "accent": "#4c4f45",
     "url": "https://louskyfly.github.io/base-spatiale/",
     "repo": "https://github.com/louskyfly/base-spatiale",
     "language": "HTML",
@@ -381,7 +396,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-12",
     "year": "2026",
     "private": false,
-    "pattern": 0
+    "pattern": 0,
+    "image": "projects/mystere-en-egypte.jpg"
   },
   {
     "id": "cluedo",
@@ -397,7 +413,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-15",
     "year": "2026",
     "private": false,
-    "pattern": 1
+    "pattern": 1,
+    "image": "projects/cluedo.jpg"
   },
   {
     "id": "city",
@@ -429,7 +446,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-14",
     "year": "2026",
     "private": false,
-    "pattern": 3
+    "pattern": 3,
+    "image": "projects/defense-robots.jpg"
   },
   {
     "id": "mes-apps",
@@ -469,7 +487,7 @@ export const PROJECTS: Project[] = [
     "tagline": "La voix, à distance.",
     "description": "Accéder à WhisperFlow depuis l'iPad et piloter la dictée à distance.",
     "category": "Outils",
-    "accent": "#4e5f68",
+    "accent": "#4b4e46",
     "url": "https://louskyfly.github.io/whisperflow-remote/",
     "repo": "https://github.com/louskyfly/whisperflow-remote",
     "language": "HTML",
@@ -485,7 +503,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Du téléphone au PC.",
     "description": "L'application Android qui relie le téléphone au PC pour dicter sans friction.",
     "category": "Outils",
-    "accent": "#56646b",
+    "accent": "#544c43",
     "url": "https://louskyfly.github.io/whisperflow-android/",
     "repo": "https://github.com/louskyfly/whisperflow-android",
     "language": "HTML",
@@ -493,7 +511,8 @@ export const PROJECTS: Project[] = [
     "updatedAt": "2026-11-25",
     "year": "2026",
     "private": false,
-    "pattern": 3
+    "pattern": 3,
+    "image": "projects/whisperflow-android.jpg"
   },
   {
     "id": "seconde-plateforme",
@@ -517,7 +536,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Le monde à portée de main.",
     "description": "Une carte interactive pour parcourir, situer et annoter le monde.",
     "category": "Explorations",
-    "accent": "#557068",
+    "accent": "#566256",
     "url": "https://louskyfly.github.io/geo-carte/",
     "repo": "https://github.com/louskyfly/geo-carte",
     "language": "JavaScript",
@@ -549,7 +568,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Prendre le temps du regard.",
     "description": "Une invitation à explorer, guidée par le regard et le mouvement.",
     "category": "Explorations",
-    "accent": "#5e6570",
+    "accent": "#5c574e",
     "url": "https://louskyfly.github.io/explore/",
     "repo": "https://github.com/louskyfly/explore",
     "language": "JavaScript",
@@ -565,7 +584,7 @@ export const PROJECTS: Project[] = [
     "tagline": "Le ciel comme horizon.",
     "description": "Une fenêtre sur le ciel et ses lumières.",
     "category": "Explorations",
-    "accent": "#4f6069",
+    "accent": "#4d4a42",
     "url": "https://louskyfly.github.io/SkyVision/",
     "repo": "https://github.com/louskyfly/SkyVision",
     "language": "JavaScript",

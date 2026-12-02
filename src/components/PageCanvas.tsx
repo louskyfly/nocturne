@@ -137,8 +137,10 @@ export function ElementContent({
         : element.type === 'caption'
           ? FONT_STACKS.hand
           : element.type === 'subheading' || element.type === 'date' || element.type === 'place'
-            ? FONT_STACKS.sans
-            : FONT_STACKS.serif,
+            ? FONT_STACKS.mono
+            : element.type === 'text'
+              ? FONT_STACKS.sans
+              : FONT_STACKS.serif,
     fontSize: `calc(var(--pw) * ${(element.fontSize ?? 2.6) / 100})`,
     color: element.color ?? undefined,
     textAlign: element.align ?? 'left',

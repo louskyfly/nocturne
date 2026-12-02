@@ -1,6 +1,9 @@
-# Feuillets
+# Nocturne
 
-**Feuillets** est un carnet numérique personnel qui reprend les gestes du papier — une couverture, une reliure, des pages que l’on tourne — avec la liberté du numérique. Il rassemble aussi une **bibliothèque de projets** déployés sur GitHub, accessibles depuis un seul lien.
+**Nocturne** est un carnet numérique personnel et une bibliothèque de projets, dans une édition sombre inspirée des magazines et du design suisse. On y ouvre des carnets comme du papier, on y tourne les pages, et on retrouve au même endroit tous les projets déployés sur GitHub.
+
+**En ligne :** https://louskyfly.github.io/nocturne/  
+**Projets :** https://louskyfly.github.io/nocturne/#/projets
 
 ## Lancer l’application
 
@@ -9,7 +12,7 @@ npm install
 npm run dev
 ```
 
-L’application est disponible sur `http://localhost:5173/`.
+L’application locale est disponible sur `http://localhost:5173/`.
 
 Pour vérifier la version de production :
 
@@ -34,11 +37,24 @@ npm run preview
 
 ## La bibliothèque de projets
 
-La page **Projets** (`/#/projets`) rassemble les projets déployés sur GitHub de `louskyfly`, avec recherche, filtres par famille (Jeux, Pédagogie, Outils, Explorations), tri et deux modes d’affichage.
+La page **Projets** rassemble les projets déployés sur GitHub de `louskyfly`, avec recherche, filtres, tri et deux modes d’affichage.
 
-Les données sont volontairement versionnées dans [`src/data/projects.ts`](src/data/projects.ts) : elles ne dépendent d’aucune clé API au chargement et l’étagère reste rapide et fiable. Chaque projet pointe vers sa version en ligne et vers son dépôt GitHub.
+- **Synchronisation automatique** : les dépôts publics sont relus depuis l’API GitHub à l’ouverture et toutes les deux minutes quand la page reste ouverte ; un bouton « Synchroniser » permet de forcer la mise à jour.
+- **Détection des déploiements** : URL `homepage`, GitHub Pages, ou version en ligne connue. Les dépôts sans version déployée sont ignorés.
+- **Classement automatique** : chaque projet est rangé dans **Jeux**, **Pédagogie**, **Outils** ou **Explorations** à partir de son nom, de sa description et de ses sujets.
+- **Classement manuel** : le bouton « Ranger » permet de fixer une catégorie. Les choix sont conservés localement et prioritaires sur l’automatique.
+- **Visuels** : captures éditoriales des projets, avec repli typographique pour les nouveaux projets et les dépôts sans image.
+- **Cache** : les données et visuels déjà chargés restent disponibles si GitHub est momentanément indisponible.
 
-Pour ajouter ou modifier un projet, éditez le tableau `PROJECTS` dans ce fichier. Pour rafraîchir la liste depuis GitHub, on peut lister les dépôts et leurs pages avec l’API GitHub, puis reporter les entrées utiles.
+Les données connues sont aussi versionnées dans [`src/data/projects.ts`](src/data/projects.ts) pour afficher la collection immédiatement, même hors connexion.
+
+## Direction artistique
+
+- Fond charbon `#191715`, surfaces `#24211E`.
+- Accent terracotta `#B76548`, beige chaud `#D8C7B3`, ivoire `#F4EFE7`.
+- **DM Serif Display** pour les titres, **DM Sans** pour les textes, **DM Mono** pour les détails.
+- Grilles éditoriales, compositions asymétriques, filets fins, peu de dégradés et aucune esthétique SaaS générique.
+- Le papier des carnets reste chaud et lumineux pour contraster avec l’interface nocturne.
 
 ## Données et confidentialité
 
@@ -46,9 +62,9 @@ Tout reste sur l’appareil :
 
 - les carnets et leurs métadonnées dans le store `notebooks` ;
 - les photos et dessins dans le store `assets` ;
-- un indicateur de première utilisation dans `meta`.
+- les préférences de classement des projets dans `localStorage`.
 
-Les images importées sont redimensionnées (côté long limité à 1800 px) puis compressées avant stockage. Les photos sont enregistrées **avant** d’être ajoutées à la page : une fermeture accidentelle ne les perd pas. L’enregistrement des pages est différé (debounce) puis protégé contre les courses entre sauvegardes.
+Les images importées sont redimensionnées (côté long limité à 1800 px) puis compressées avant stockage. Les photos sont enregistrées **avant** d’être ajoutées à la page. L’enregistrement des pages est différé puis protégé contre les courses entre sauvegardes.
 
 La carte utilise OpenStreetMap pour l’affichage et Nominatim pour la recherche de lieux. Aucune géolocalisation n’est demandée automatiquement.
 
@@ -56,7 +72,7 @@ La carte utilise OpenStreetMap pour l’affichage et Nominatim pour la recherche
 
 L’application est publiée sur GitHub Pages :
 
-**https://louskyfly.github.io/feuillets/**
+**https://louskyfly.github.io/nocturne/**
 
 Pour republier après une modification :
 
@@ -64,7 +80,7 @@ Pour republier après une modification :
 npm run deploy:pages
 ```
 
-La commande construit l’application avec le base path `/feuillets/`, puis publie `dist` sur la branche `gh-pages`. La source Pages du dépôt doit pointer vers cette branche (dossier racine).
+La commande construit l’application avec le base path `/nocturne/`, puis publie `dist` sur la branche `gh-pages`.
 
 Un workflow GitHub Actions prêt à l’emploi se trouve dans `deploy/github-pages.yml`. Pour l’activer, copiez-le dans `.github/workflows/deploy.yml` avec un jeton GitHub disposant du scope `workflow`.
 
@@ -73,10 +89,10 @@ Un workflow GitHub Actions prêt à l’emploi se trouve dans `deploy/github-pag
 ```text
 src/
   components/       écrans, livre, pages, inspecteur, dialogues
-  data/projects.ts  bibliothèque de projets
-  lib/              stockage IndexedDB, export PDF, géo, utilitaires
+  data/projects.ts  collection de projets connue
+  lib/              stockage, export PDF, géo, synchronisation projets
   styles.css        direction artistique complète
-public/             icônes, favicon
+public/             icônes, visuels de projets
 ```
 
 ## Notes

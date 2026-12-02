@@ -78,7 +78,7 @@ export function Library({
   const exportBackup = () => {
     const backup = store.exportBackup()
     const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' })
-    downloadBlob(blob, `feuillets-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`)
+    downloadBlob(blob, `nocturne-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`)
     toast('Une copie complète de vos carnets a été téléchargée.', 'success')
   }
 

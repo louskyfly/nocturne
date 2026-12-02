@@ -41,6 +41,7 @@ const TYPE_LABELS: Record<string, string> = {
 const FONT_OPTIONS: { id: FontFamily; label: string }[] = [
   { id: 'serif', label: 'Serif' },
   { id: 'sans', label: 'Sans' },
+  { id: 'mono', label: 'Mono' },
   { id: 'hand', label: 'Manuscrit' },
 ]
 

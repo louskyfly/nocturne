@@ -33,7 +33,7 @@ export type ElementType =
   | 'map'
 
 export type PhotoStyle = 'classic' | 'white' | 'polaroid' | 'rounded' | 'taped'
-export type FontFamily = 'serif' | 'sans' | 'hand'
+export type FontFamily = 'serif' | 'sans' | 'hand' | 'mono'
 export type StickerShape = 'plain' | 'circle' | 'square' | 'stamp'
 
 export interface PageElement {
@@ -117,14 +117,14 @@ export const CATEGORIES = [
 ] as const
 
 export const COVER_COLORS = [
-  { name: 'Terracotta', value: '#9c5741' },
-  { name: 'Sauge', value: '#61725c' },
-  { name: 'Nuit', value: '#2f3b47' },
-  { name: 'Ocre', value: '#ad8149' },
-  { name: 'Prune', value: '#5e3c50' },
-  { name: 'Sable', value: '#b29a7c' },
-  { name: 'Encre', value: '#2d2b29' },
-  { name: 'Olive', value: '#6c6944' },
+  { name: 'Terracotta', value: '#a85a41' },
+  { name: 'Sauge', value: '#68725d' },
+  { name: 'Ardoise', value: '#3b3832' },
+  { name: 'Ocre', value: '#a98150' },
+  { name: 'Bordeaux', value: '#663b34' },
+  { name: 'Sable', value: '#b39a7d' },
+  { name: 'Encre', value: '#262321' },
+  { name: 'Olive', value: '#6a6746' },
 ]
 
 export const COVER_STYLES: { id: CoverStyle; label: string }[] = [
@@ -153,10 +153,10 @@ export const PHOTO_STYLES: { id: PhotoStyle; label: string }[] = [
 export const INK_COLORS = [
   { name: 'Encre', value: '#2e2a24' },
   { name: 'Sépia', value: '#6f5a44' },
-  { name: 'Terracotta', value: '#9c5741' },
+  { name: 'Terracotta', value: '#9d553e' },
   { name: 'Sauge', value: '#5f715b' },
   { name: 'Ocre', value: '#a97c3f' },
-  { name: 'Prune', value: '#66465a' },
+  { name: 'Bordeaux', value: '#663b3a' },
 ]
 
 export const STICKERS = [

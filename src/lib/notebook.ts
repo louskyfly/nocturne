@@ -18,7 +18,7 @@ export interface NotebookDraft {
 }
 
 export const DEFAULT_COVER: NotebookCover = {
-  color: '#9c5741',
+  color: '#a85a41',
   style: 'linen',
   ribbon: '#c9a978',
 }
@@ -50,8 +50,9 @@ const ELEMENT_DEFAULTS: Record<
 }
 
 export const FONT_STACKS: Record<FontFamily, string> = {
-  serif: '"Cormorant Garamond", "Iowan Old Style", Palatino, Georgia, serif',
-  sans: 'Inter, "Helvetica Neue", Arial, sans-serif',
+  serif: '"DM Serif Display", "Iowan Old Style", Palatino, Georgia, serif',
+  sans: '"DM Sans", "Helvetica Neue", Arial, sans-serif',
+  mono: '"DM Mono", "SFMono-Regular", Consolas, monospace',
   hand: 'Caveat, "Bradley Hand", cursive',
 }
 
