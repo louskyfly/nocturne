@@ -67,7 +67,12 @@ export function ProjectLibraryProvider({ children }: { children: ReactNode }) {
         setSyncedAt(savedAt)
         setError(null)
       } catch (caught) {
-        console.error(caught)
+        const status = (caught as Error & { status?: number }).status
+        if (status === 403) {
+          console.warn('GitHub rate limit — synchronisation reportée')
+        } else {
+          console.warn(caught)
+        }
         setError('Synchronisation GitHub momentanément indisponible — collection enregistrée affichée.')
       } finally {
         syncingRef.current = false

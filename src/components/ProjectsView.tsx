@@ -341,11 +341,7 @@ export function ProjectsView() {
           <div className="projects-live-status">
             <span className={cx('live-dot', syncing && 'is-pulsing')} />
             <span title={error ?? undefined}>
-              {syncing
-                ? 'Synchronisation GitHub…'
-                : error
-                  ? 'Mise à jour automatique · nouvelle tentative bientôt'
-                  : 'Mise à jour automatique activée'}
+              {syncing ? 'Synchronisation GitHub…' : 'Mise à jour automatique activée'}
             </span>
             <button
               type="button"
