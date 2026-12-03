@@ -26,6 +26,23 @@ export const PROJECTS_SYNCED_AT = "2026-12-02"
 
 export const PROJECTS: Project[] = [
   {
+    "id": "nocturne",
+    "title": "Nocturne",
+    "tagline": "Carnets & projets, au même endroit.",
+    "description": "Le carnet numérique personnel et la bibliothèque de projets, réunis dans une édition nocturne.",
+    "category": "Outils",
+    "accent": "#4b443d",
+    "url": "https://louskyfly.github.io/nocturne/",
+    "repo": "https://github.com/louskyfly/nocturne",
+    "language": "TypeScript",
+    "topics": [],
+    "updatedAt": "2026-12-02",
+    "year": "2026",
+    "private": false,
+    "pattern": 0,
+    "image": "projects/nocturne.jpg"
+  },
+  {
     "id": "trafic",
     "title": "Trafic V2",
     "tagline": "La ville comme un organisme vivant.",
