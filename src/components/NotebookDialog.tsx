@@ -1,18 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Sparkles, Trash2 } from 'lucide-react'
-import type { CoverStyle, Notebook, NotebookCover } from '../types'
+import type { CoverStyle, Notebook, NotebookCover, NotebookKind } from '../types'
 import { COVER_COLORS, COVER_STYLES } from '../types'
 import { Cover } from './Cover'
 import { Field, Modal, Spinner, useToast } from './Ui'
 import { useStore } from '../lib/store'
 import { todayISO } from '../lib/utils'
 
-const TITLE_IDEAS = [
-  { title: 'Voyage en Italie', subtitle: 'Routes, tables et lumière' },
-  { title: 'Vacances d’été', subtitle: 'Les jours qui ralentissent' },
-  { title: 'Mes souvenirs de l’année', subtitle: 'Petits moments, grandes joies' },
-  { title: 'Week-end à Paris', subtitle: 'Deux jours, mille détours' },
-]
+const TITLE_IDEAS = {
+  memories: [
+    { title: 'Voyage en Italie', subtitle: 'Routes, tables et lumière' },
+    { title: 'Vacances d’été', subtitle: 'Les jours qui ralentissent' },
+    { title: 'Mes souvenirs de l’année', subtitle: 'Petits moments, grandes joies' },
+    { title: 'Week-end à Paris', subtitle: 'Deux jours, mille détours' },
+  ],
+  inspiration: [
+    { title: 'Mur d’inspiration', subtitle: 'Couleurs, matières et fragments' },
+    { title: 'Couleurs du moment', subtitle: 'Une palette à garder sous la main' },
+    { title: 'Matières & lumière', subtitle: 'Ce qui attire l’œil en ce moment' },
+    { title: 'Le cahier des idées', subtitle: 'Images et pensées en liberté' },
+  ],
+}
 
 function toDateInput(value: string): string {
   return value.slice(0, 10)
@@ -23,11 +31,15 @@ export function NotebookDialog({
   onClose,
   notebook,
   onCreated,
+  kind = 'memories',
+  folderId,
 }: {
   open: boolean
   onClose: () => void
   notebook?: Notebook | null
   onCreated?: (notebook: Notebook) => void
+  kind?: NotebookKind
+  folderId?: string
 }) {
   const store = useStore()
   const { toast } = useToast()
@@ -37,10 +49,13 @@ export function NotebookDialog({
   const [color, setColor] = useState(COVER_COLORS[0].value)
   const [style, setStyle] = useState<CoverStyle>('linen')
   const [imageId, setImageId] = useState<string | undefined>()
+  const [selectedFolder, setSelectedFolder] = useState<string | undefined>(folderId)
   const [importing, setImporting] = useState(false)
   const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const editing = Boolean(notebook)
+  const effectiveKind: NotebookKind = notebook?.kind ?? kind
+  const availableFolders = store.folders.filter((folder) => folder.kind === effectiveKind)
 
   useEffect(() => {
     if (!open) return
@@ -51,21 +66,25 @@ export function NotebookDialog({
       setColor(notebook.cover.color)
       setStyle(notebook.cover.style)
       setImageId(notebook.cover.imageId)
+      setSelectedFolder(notebook.folderId)
     } else {
       setTitle('')
       setSubtitle('')
       setDate(todayISO())
-      setColor(COVER_COLORS[0].value)
-      setStyle('linen')
+      setColor(kind === 'inspiration' ? COVER_COLORS[1].value : COVER_COLORS[0].value)
+      setStyle(kind === 'inspiration' ? 'paper' : 'linen')
       setImageId(undefined)
+      setSelectedFolder(folderId)
     }
-  }, [open, notebook])
+  }, [open, notebook, kind, folderId])
 
   const draftCover: NotebookCover = { color, style, imageId, ribbon: '#c9a978' }
   const previewNotebook: Notebook = {
     id: notebook?.id ?? 'preview',
-    title: title.trim() || 'Mon nouveau carnet',
+    title: title.trim() || (effectiveKind === 'inspiration' ? 'Mon inspiration' : 'Mon nouveau carnet'),
     subtitle: subtitle.trim(),
+    kind: effectiveKind,
+    folderId: selectedFolder,
     createdAt: date ? new Date(`${date}T12:00:00`).toISOString() : new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     cover: draftCover,
@@ -101,6 +120,7 @@ export function NotebookDialog({
           title: title.trim(),
           subtitle: subtitle.trim(),
           createdAt: isoDate,
+          folderId: selectedFolder,
           cover: { ...current.cover, color, style, imageId, ribbon: '#c9a978' },
         }))
         toast('Carnet mis à jour.')
@@ -109,6 +129,8 @@ export function NotebookDialog({
           title,
           subtitle,
           createdAt: date || todayISO(),
+          kind: effectiveKind,
+          folderId: selectedFolder,
           cover: { color, style, imageId, ribbon: '#c9a978' },
         })
         toast('Votre carnet est prêt.')
@@ -126,8 +148,14 @@ export function NotebookDialog({
     <Modal
       open={open}
       onClose={onClose}
-      eyebrow={editing ? 'Personnaliser' : 'Nouveau carnet'}
-      title={editing ? 'Habiller le carnet' : 'Commencer un carnet'}
+      eyebrow={editing ? 'Personnaliser' : effectiveKind === 'inspiration' ? 'Nouvelle inspiration' : 'Nouveau carnet'}
+      title={
+        editing
+          ? 'Habiller le carnet'
+          : effectiveKind === 'inspiration'
+            ? 'Ouvrir un carnet d’inspiration'
+            : 'Commencer un carnet'
+      }
       width="860px"
       footer={
         <>
@@ -172,6 +200,22 @@ export function NotebookDialog({
               onChange={(event) => setDate(event.target.value)}
             />
           </Field>
+          {availableFolders.length ? (
+            <Field label="Dossier">
+              <select
+                className="select"
+                value={selectedFolder ?? ''}
+                onChange={(event) => setSelectedFolder(event.target.value || undefined)}
+              >
+                <option value="">Sans dossier</option>
+                {availableFolders.map((folder) => (
+                  <option key={folder.id} value={folder.id}>
+                    {folder.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
           <div className="cover-option-block">
             <span className="field-label">Couleur</span>
             <div className="color-swatches">
@@ -237,7 +281,7 @@ export function NotebookDialog({
                 <Sparkles size={14} strokeWidth={1.7} /> Quelques idées
               </span>
               <div className="title-idea-chips">
-                {TITLE_IDEAS.map((idea) => (
+                {TITLE_IDEAS[effectiveKind].map((idea) => (
                   <button
                     key={idea.title}
                     type="button"

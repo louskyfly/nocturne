@@ -16,6 +16,14 @@ export interface Place {
 }
 
 export type PageBackground = 'plain' | 'lined' | 'grid' | 'aged' | 'kraft'
+export type NotebookKind = 'memories' | 'inspiration'
+
+export interface Folder {
+  id: string
+  name: string
+  kind: NotebookKind
+  createdAt: string
+}
 
 export type ElementType =
   | 'photo'
@@ -31,6 +39,7 @@ export type ElementType =
   | 'tape'
   | 'line'
   | 'map'
+  | 'swatch'
 
 export type PhotoStyle = 'classic' | 'white' | 'polaroid' | 'rounded' | 'taped'
 export type FontFamily = 'serif' | 'sans' | 'hand' | 'mono'
@@ -76,6 +85,7 @@ export interface Page {
   category?: string
   background: PageBackground
   elements: PageElement[]
+  sketches?: string[]
   createdAt: string
   updatedAt: string
 }
@@ -84,6 +94,8 @@ export interface Notebook {
   id: string
   title: string
   subtitle: string
+  kind?: NotebookKind
+  folderId?: string
   createdAt: string
   updatedAt: string
   cover: NotebookCover
@@ -104,6 +116,7 @@ export interface SavedNotebook {
   exportedAt: string
   notebooks: Notebook[]
   assets: Asset[]
+  folders?: Folder[]
 }
 
 export const CATEGORIES = [
@@ -114,6 +127,14 @@ export const CATEGORIES = [
   'Rencontre',
   'Aventure',
   'Personnel',
+] as const
+
+export const INSPIRATION_CATEGORIES = [
+  'Moodboard',
+  'Palette',
+  'Matière',
+  'Ambiance',
+  'Texte',
 ] as const
 
 export const COVER_COLORS = [

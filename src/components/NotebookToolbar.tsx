@@ -5,6 +5,7 @@ import {
   MapPin,
   Map as MapIcon,
   PenLine,
+  PenTool,
   Quote,
   SlidersHorizontal,
   Sparkles,
@@ -29,16 +30,20 @@ export function NotebookToolbar({
   onAdd,
   onPhoto,
   onDrawing,
+  onStylus,
   onSticker,
   onMap,
   onSettings,
+  onMoodboard,
 }: {
   onAdd: (type: ElementType) => void
   onPhoto: () => void
   onDrawing: () => void
+  onStylus: () => void
   onSticker: () => void
   onMap: () => void
   onSettings: () => void
+  onMoodboard?: () => void
 }) {
   return (
     <div className="toolbar" role="toolbar" aria-label="Outils de composition">
@@ -75,6 +80,10 @@ export function NotebookToolbar({
           <PenLine size={19} strokeWidth={1.6} />
           <span>Dessin</span>
         </button>
+        <button type="button" className="tool" onClick={onStylus}>
+          <PenTool size={19} strokeWidth={1.6} />
+          <span>Stylo</span>
+        </button>
         <button type="button" className="tool" onClick={onMap}>
           <MapIcon size={19} strokeWidth={1.6} />
           <span>Carte</span>
@@ -88,6 +97,12 @@ export function NotebookToolbar({
           <span>Filet</span>
         </button>
       </div>
+      {onMoodboard ? (
+        <button type="button" className="tool tool-moodboard" onClick={onMoodboard}>
+          <Sparkles size={19} strokeWidth={1.6} />
+          <span>Moodboard</span>
+        </button>
+      ) : null}
       <div className="toolbar-divider" aria-hidden="true" />
       <button type="button" className="tool tool-settings" onClick={onSettings}>
         <SlidersHorizontal size={19} strokeWidth={1.6} />

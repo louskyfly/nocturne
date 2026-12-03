@@ -14,7 +14,14 @@ import {
   X,
 } from 'lucide-react'
 import type { Asset, FontFamily, Notebook, Page, PageElement, PhotoStyle, Place, StickerShape } from '../types'
-import { CATEGORIES, INK_COLORS, PAGE_BACKGROUNDS, PHOTO_STYLES, STICKERS } from '../types'
+import {
+  CATEGORIES,
+  INK_COLORS,
+  INSPIRATION_CATEGORIES,
+  PAGE_BACKGROUNDS,
+  PHOTO_STYLES,
+  STICKERS,
+} from '../types'
 import { StickerGlyph } from './PageCanvas'
 import { Field, Spinner, useToast } from './Ui'
 import { PlacePicker } from './PlacePicker'
@@ -36,6 +43,7 @@ const TYPE_LABELS: Record<string, string> = {
   tape: 'Ruban',
   line: 'Filet',
   map: 'Extrait de carte',
+  swatch: 'Pastille couleur',
 }
 
 const FONT_OPTIONS: { id: FontFamily; label: string }[] = [
@@ -93,8 +101,10 @@ export function Inspector({
   const [mapPickerOpen, setMapPickerOpen] = useState(false)
   const [mapBusy, setMapBusy] = useState(false)
   const [confirmDeletePage, setConfirmDeletePage] = useState(false)
+  const [confirmSketches, setConfirmSketches] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
   const photoRef = useRef<HTMLInputElement | null>(null)
+  const categories = notebook.kind === 'inspiration' ? INSPIRATION_CATEGORIES : CATEGORIES
 
   const updatePlace = (place: Place | undefined) => {
     onUpdatePage({ place })
@@ -451,6 +461,24 @@ export function Inspector({
               </div>
             ) : null}
 
+            {selected.type === 'swatch' ? (
+              <div className="field">
+                <span className="field-label">Couleur</span>
+                <div className="color-swatches">
+                  {INK_COLORS.map((color) => (
+                    <button
+                      key={color.value}
+                      type="button"
+                      className={cx('color-swatch', selected.color === color.value && 'is-active')}
+                      style={{ background: color.value }}
+                      onClick={() => onUpdateElement(selected.id, { color: color.value })}
+                      aria-label={color.name}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             {selected.type === 'line' ? (
               <>
                 <div className="field">
@@ -590,7 +618,7 @@ export function Inspector({
             <div className="field">
               <span className="field-label">Catégorie</span>
               <div className="chips-wrap">
-                {CATEGORIES.map((category) => (
+                {categories.map((category) => (
                   <button
                     key={category}
                     type="button"
@@ -662,6 +690,32 @@ export function Inspector({
                 ))}
               </div>
             </div>
+            {page.sketches?.length ? (
+              <div className="field">
+                <span className="field-label">Annotations au stylet</span>
+                {confirmSketches ? (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-small"
+                    onClick={() => {
+                      onUpdatePage({ sketches: [] })
+                      setConfirmSketches(false)
+                    }}
+                  >
+                    <Check size={15} strokeWidth={1.7} /> Effacer les annotations
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small"
+                    onClick={() => setConfirmSketches(true)}
+                    onBlur={() => setConfirmSketches(false)}
+                  >
+                    <PenLine size={15} strokeWidth={1.7} /> Effacer les annotations
+                  </button>
+                )}
+              </div>
+            ) : null}
             <div className="inspector-separator" />
             <div className="page-summary">
               <div>

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { Asset, Notebook, SavedNotebook } from '../types'
+import type { Asset, Folder, Notebook, NotebookKind, SavedNotebook } from '../types'
 import {
   getMeta,
   loadAll,
@@ -37,6 +37,7 @@ export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 interface StoreValue {
   ready: boolean
   notebooks: Notebook[]
+  folders: Folder[]
   assets: Record<string, Asset>
   saveState: SaveState
   lastSaved: string | null
@@ -47,6 +48,10 @@ interface StoreValue {
   updateNotebook: (id: string, updater: (notebook: Notebook) => Notebook) => void
   deleteNotebook: (id: string) => Promise<void>
   duplicateNotebook: (id: string) => Notebook | null
+  createFolder: (name: string, kind: NotebookKind) => Folder
+  renameFolder: (id: string, name: string) => void
+  deleteFolder: (id: string) => void
+  moveNotebook: (notebookId: string, folderId?: string) => void
   addAssetFile: (file: File) => Promise<Asset>
   addAssetDataUrl: (dataUrl: string, name?: string) => Promise<Asset>
   addAssetObject: (asset: Asset) => Promise<Asset>
@@ -68,6 +73,7 @@ export function useStore(): StoreValue {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
+  const [folders, setFolders] = useState<Folder[]>([])
   const [assets, setAssets] = useState<Record<string, Asset>>({})
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [lastSaved, setLastSaved] = useState<string | null>(null)
@@ -76,6 +82,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null)
 
   const notebooksRef = useRef<Notebook[]>([])
+  const foldersRef = useRef<Folder[]>([])
   const assetsRef = useRef<Record<string, Asset>>({})
   const pendingRef = useRef<Set<string>>(new Set())
   const revisionsRef = useRef<Map<string, number>>(new Map())
@@ -86,6 +93,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const applyNotebooks = useCallback((next: Notebook[]) => {
     notebooksRef.current = next
     setNotebooks(next)
+  }, [])
+
+  const applyFolders = useCallback((next: Folder[]) => {
+    foldersRef.current = next
+    setFolders(next)
+    void setMeta('folders', next)
   }, [])
 
   const applyAssets = useCallback((next: Record<string, Asset>) => {
@@ -186,10 +199,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const loaded = await loadAll()
         if (!active) return
-        let nextNotebooks = loaded.notebooks.sort(
-          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-        )
+        let nextNotebooks: Notebook[] = loaded.notebooks
+          .map((notebook) => ({ ...notebook, kind: notebook.kind ?? 'memories' }))
+          .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
         let nextAssets = loaded.assets
+        const loadedFolders = (await getMeta<Folder[]>('folders')) ?? []
+        foldersRef.current = loadedFolders
+        setFolders(loadedFolders)
         const alreadySeeded = await getMeta<boolean>('seeded')
         if (!nextNotebooks.length && !alreadySeeded) {
           const welcome = createWelcomeContent()
@@ -307,6 +323,61 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [applyNotebooks, markDirty],
   )
 
+  const createFolder = useCallback(
+    (name: string, kind: NotebookKind) => {
+      const folder: Folder = {
+        id: uid('folder'),
+        name: name.trim() || 'Nouveau dossier',
+        kind,
+        createdAt: new Date().toISOString(),
+      }
+      applyFolders([...foldersRef.current, folder])
+      return folder
+    },
+    [applyFolders],
+  )
+
+  const renameFolder = useCallback(
+    (id: string, name: string) => {
+      const trimmed = name.trim()
+      if (!trimmed) return
+      applyFolders(
+        foldersRef.current.map((folder) => (folder.id === id ? { ...folder, name: trimmed } : folder)),
+      )
+    },
+    [applyFolders],
+  )
+
+  const deleteFolder = useCallback(
+    (id: string) => {
+      applyFolders(foldersRef.current.filter((folder) => folder.id !== id))
+      const affected = notebooksRef.current.filter((notebook) => notebook.folderId === id)
+      const next = notebooksRef.current.map((notebook) =>
+        notebook.folderId === id ? { ...notebook, folderId: undefined } : notebook,
+      )
+      applyNotebooks(next)
+      affected.forEach((notebook) => markDirty(notebook.id))
+      const updated = next.filter((notebook) => affected.some((item) => item.id === notebook.id))
+      if (updated.length) void saveNotebooks(updated)
+    },
+    [applyFolders, applyNotebooks, markDirty],
+  )
+
+  const moveNotebook = useCallback(
+    (notebookId: string, folderId?: string) => {
+      const next = notebooksRef.current.map((item) =>
+        item.id === notebookId
+          ? { ...item, folderId, updatedAt: new Date().toISOString() }
+          : item,
+      )
+      applyNotebooks(next)
+      markDirty(notebookId)
+      const saved = next.find((item) => item.id === notebookId)
+      if (saved) void saveNotebooks([saved])
+    },
+    [applyNotebooks, markDirty],
+  )
+
   const addAssetObject = useCallback(
     async (asset: Asset) => {
       await saveAsset(asset)
@@ -339,6 +410,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       exportedAt: new Date().toISOString(),
       notebooks: notebooksRef.current,
       assets: Object.values(assetsRef.current),
+      folders: foldersRef.current,
     }
   }, [])
 
@@ -373,16 +445,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       importedAssets.forEach((asset, id) => {
         nextAssets[id] = asset
       })
+      const importedFolders = Array.isArray(backup.folders)
+        ? backup.folders.filter(
+            (folder) => folder?.id && folder?.name && (folder.kind === 'memories' || folder.kind === 'inspiration'),
+          )
+        : []
+      const knownFolderIds = new Set(foldersRef.current.map((folder) => folder.id))
+      const mergedFolders = [...foldersRef.current]
+      for (const folder of importedFolders) {
+        if (!knownFolderIds.has(folder.id)) {
+          mergedFolders.push(folder)
+          knownFolderIds.add(folder.id)
+        }
+      }
       const nextNotebooks = [...importedNotebooks, ...notebooksRef.current]
       await saveAssets([...importedAssets.values()])
       await saveNotebooks(importedNotebooks)
       applyAssets(nextAssets)
       applyNotebooks(nextNotebooks)
+      if (mergedFolders.length !== foldersRef.current.length) {
+        applyFolders(mergedFolders)
+      }
       setSaveState('saved')
       setLastSaved(new Date().toISOString())
       void refreshStorage()
     },
-    [applyAssets, applyNotebooks, refreshStorage],
+    [applyAssets, applyFolders, applyNotebooks, refreshStorage],
   )
 
   const flush = useCallback(async () => {
@@ -399,6 +487,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       ready,
       notebooks,
+      folders,
       assets,
       saveState,
       lastSaved,
@@ -409,6 +498,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateNotebook,
       deleteNotebook,
       duplicateNotebook,
+      createFolder,
+      renameFolder,
+      deleteFolder,
+      moveNotebook,
       addAssetFile,
       addAssetDataUrl,
       addAssetObject,
@@ -421,6 +514,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [
       ready,
       notebooks,
+      folders,
       assets,
       saveState,
       lastSaved,
@@ -431,6 +525,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateNotebook,
       deleteNotebook,
       duplicateNotebook,
+      createFolder,
+      renameFolder,
+      deleteFolder,
+      moveNotebook,
       addAssetFile,
       addAssetDataUrl,
       addAssetObject,

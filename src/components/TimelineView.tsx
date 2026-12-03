@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin } from 'lucide-react'
 import type { Asset, Notebook, Page } from '../types'
-import { CATEGORIES } from '../types'
+import { CATEGORIES, INSPIRATION_CATEGORIES } from '../types'
 import { useStore } from '../lib/store'
 import { formatDate, parseISODate, plural } from '../lib/utils'
 import { EmptyState } from './Ui'
@@ -94,7 +94,7 @@ export function TimelineView({
             aria-label="Filtrer par catégorie"
           >
             <option value="all">Toutes les catégories</option>
-            {CATEGORIES.map((item) => (
+            {[...CATEGORIES, ...INSPIRATION_CATEGORIES].map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>

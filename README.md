@@ -23,14 +23,18 @@ npm run preview
 
 ## Le carnet
 
+- **Deux parties** : **Souvenirs** pour ce qui a été vécu, **Inspiration** pour les moodboards, les matières et les idées.
+- **Dossiers personnalisés** : créez, renommez et supprimez des dossiers dans chaque partie, puis rangez-y vos carnets.
 - **Bibliothèque de carnets** : couverture personnalisable (couleur, matière, photo), titre, sous-titre, date, duplication, suppression.
 - **Carnet relié** : pages papier, reliure, ombres, animation de page qui se retourne, balayage tactile, navigation par boutons, indicateur et accès direct à une page.
-- **Composition libre** : photos (classique, bordure, polaroid, arrondi, papier collé), textes, titres, dates, lieux, légendes, citations, autocollants, rubans, filets, dessins et extraits de carte.
+- **Composition libre** : photos (classique, bordure, polaroid, arrondi, papier collé), textes, titres, dates, lieux, légendes, citations, autocollants, rubans, filets, pastilles de couleur, dessins et extraits de carte.
 - **Édition des éléments** : déplacement, redimensionnement, rotation, ordre, suppression, cadrage et légende des photos.
+- **Écriture au stylet** : une couche d’annotation directe sur la page, avec pression du stylet, surligneur, gomme, couleurs et option « stylet seul » pour ignorer la paume sur iPad. Les annotations sont conservées, exportées en PDF et peuvent être effacées depuis les réglages de page.
+- **Moodboard assisté** : depuis Inspiration, choisissez jusqu’à six photos et quelques pensées. L’atelier local extrait une palette, compose une planche (éditoriale, grille, collage ou cinéma) et crée la page. Aucune image ne quitte l’appareil.
 - **Carte des souvenirs** : lieux associés aux pages, recherche Nominatim, ajout manuel, extraits de carte enregistrés dans le carnet.
 - **Recherche globale** : titres, dates, lieux, catégories, légendes et textes des pages.
-- **Chronologie** : tous les souvenirs classés par année.
-- **Export PDF** : couverture comprise, page par page, à partir du rendu réel des pages.
+- **Chronologie** : tous les souvenirs classés par année, y compris les planches d’inspiration.
+- **Export PDF** : couverture comprise, page par page, à partir du rendu réel des pages (annotations au stylet incluses).
 - **Sauvegarde locale** : IndexedDB, enregistrement automatique, assets séparés, sauvegarde/restauration complète en JSON.
 - **Hors-ligne** : application PWA mise en cache après le premier chargement.
 - **iPad, iPhone et ordinateur** : double page sur grand écran, page simple et zoom sur mobile.

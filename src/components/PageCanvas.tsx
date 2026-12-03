@@ -187,6 +187,16 @@ export function ElementContent({
           }}
         />
       )
+    case 'swatch':
+      return (
+        <div
+          className="swatch-block"
+          style={{
+            background: element.color ?? '#b76548',
+            borderRadius: 'calc(var(--pw) * 0.004)',
+          }}
+        />
+      )
     case 'map':
       return (
         <div className="map-card">
@@ -253,6 +263,7 @@ interface PageCanvasProps {
   editable?: boolean
   selectedId?: string | null
   fixedWidth?: number
+  showSketches?: boolean
   dispatchTarget?: 'export' | 'screen'
   onSelect?: (id: string | null) => void
   onChange?: (id: string, patch: Partial<PageElement>) => void
@@ -469,6 +480,7 @@ export function PageCanvas({
   editable = false,
   selectedId,
   fixedWidth,
+  showSketches = true,
   onSelect,
   onChange,
   onInteractionStart,
@@ -520,6 +532,20 @@ export function PageCanvas({
           />
         ))}
       </div>
+      {showSketches
+        ? (page.sketches ?? []).map((sketchId) => {
+            const sketch = assets[sketchId]
+            return sketch ? (
+              <img
+                key={sketchId}
+                className="page-sketch"
+                src={sketch.dataUrl}
+                alt=""
+                draggable={false}
+              />
+            ) : null
+          })
+        : null}
       {editable && page.elements.length === 0 ? (
         <div className="empty-page-hint">
           <span>Page vierge</span>

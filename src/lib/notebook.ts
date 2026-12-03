@@ -2,6 +2,7 @@ import type {
   ElementType,
   Notebook,
   NotebookCover,
+  NotebookKind,
   Page,
   PageElement,
   Place,
@@ -15,6 +16,8 @@ export interface NotebookDraft {
   cover?: Partial<NotebookCover>
   createdAt?: string
   withIntroPage?: boolean
+  kind?: NotebookKind
+  folderId?: string
 }
 
 export const DEFAULT_COVER: NotebookCover = {
@@ -47,6 +50,7 @@ const ELEMENT_DEFAULTS: Record<
   tape: { x: 0.35, y: 0.18, w: 0.3, h: 0.06, rotation: -3 },
   line: { x: 0.25, y: 0.4, w: 0.5, h: 0.01 },
   map: { x: 0.18, y: 0.2, w: 0.64, h: 0.44 },
+  swatch: { x: 0.2, y: 0.75, w: 0.08, h: 0.035, color: '#b76548' },
 }
 
 export const FONT_STACKS: Record<FontFamily, string> = {
@@ -91,6 +95,9 @@ export function createElement(
     base.lineStyle = partial.lineStyle ?? 'solid'
     base.color = partial.color ?? '#a08d72'
   }
+  if (type === 'swatch') {
+    base.color = partial.color ?? '#b76548'
+  }
   if (type === 'date') {
     base.text = partial.text ?? todayISO()
   }
@@ -125,14 +132,21 @@ export function createNotebook(draft: NotebookDraft): Notebook {
   const title = draft.title.trim() || 'Carnet sans titre'
   const subtitle = draft.subtitle?.trim() ?? ''
   const cover: NotebookCover = { ...DEFAULT_COVER, ...draft.cover }
+  const kind: NotebookKind = draft.kind ?? 'memories'
   const pages: Page[] = []
+  const introCategory = kind === 'inspiration' ? 'Moodboard' : 'Personnel'
+  const introKicker = kind === 'inspiration' ? 'INSPIRATION' : 'CARNET'
+  const introText =
+    kind === 'inspiration'
+      ? subtitle || 'Un mur pour les idées, les matières et les couleurs.'
+      : subtitle || 'Quelques pages pour garder ce qui compte.'
 
   if (draft.withIntroPage !== false) {
-    const intro = createPage({ title: 'Bienvenue', background: 'plain', category: 'Personnel' })
+    const intro = createPage({ title: kind === 'inspiration' ? 'Inspiration' : 'Bienvenue', background: 'plain', category: introCategory })
     intro.elements = [
       createElement(
         'subheading',
-        { x: 0.12, y: 0.24, w: 0.76, h: 0.05, text: 'CARNET', align: 'center', fontSize: 2, color: '#8a7659' },
+        { x: 0.12, y: 0.24, w: 0.76, h: 0.05, text: introKicker, align: 'center', fontSize: 2, color: '#8a7659' },
         1,
       ),
       createElement(
@@ -152,7 +166,7 @@ export function createNotebook(draft: NotebookDraft): Notebook {
           y: 0.57,
           w: 0.68,
           h: 0.1,
-          text: subtitle || 'Quelques pages pour garder ce qui compte.',
+          text: introText,
           align: 'center',
           fontSize: 2.6,
         },
@@ -174,6 +188,8 @@ export function createNotebook(draft: NotebookDraft): Notebook {
     id,
     title,
     subtitle,
+    kind,
+    folderId: draft.folderId,
     createdAt: draft.createdAt ?? now,
     updatedAt: now,
     cover,
@@ -220,6 +236,9 @@ export function collectAssetIds(notebooks: Notebook[]): Set<string> {
     for (const page of notebook.pages) {
       for (const element of page.elements) {
         if (element.assetId) ids.add(element.assetId)
+      }
+      for (const sketchId of page.sketches ?? []) {
+        ids.add(sketchId)
       }
     }
   }

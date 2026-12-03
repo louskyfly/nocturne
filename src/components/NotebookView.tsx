@@ -36,6 +36,8 @@ import { PagesPanel } from './PagesPanel'
 import { ExportDialog } from './ExportDialog'
 import { NotebookDialog } from './NotebookDialog'
 import { DrawingModal } from './DrawingModal'
+import { StylusPad } from './StylusPad'
+import { MoodboardStudio } from './MoodboardStudio'
 import { PlacePicker } from './PlacePicker'
 import { Modal, Spinner, useToast } from './Ui'
 import { clamp, cx, formatDate, formatUpdated, uid } from '../lib/utils'
@@ -77,6 +79,8 @@ export function NotebookView({
   const [drawing, setDrawing] = useState<DrawingState | null>(null)
   const [mapPickerOpen, setMapPickerOpen] = useState(false)
   const [mapBusy, setMapBusy] = useState(false)
+  const [stylusOpen, setStylusOpen] = useState(false)
+  const [moodboardOpen, setMoodboardOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const photoInputRef = useRef<HTMLInputElement | null>(null)
@@ -570,9 +574,10 @@ export function NotebookView({
   const base = spread ? pageIndex - (pageIndex % 2) : pageIndex
   const canPrev = spread ? base > 0 : pageIndex > 0
   const canNext = spread ? base + 2 < notebook.pages.length : pageIndex < notebook.pages.length - 1
-  const rangeLabel = spread
-    ? `Pages ${base + 1}${base + 1 < notebook.pages.length ? `–${Math.min(base + 2, notebook.pages.length)}` : ''}`
-    : `Page ${pageIndex + 1}`
+  const rangeLabel =
+    !spread || notebook.pages.length === 1 || base + 2 > notebook.pages.length
+      ? `Page ${pageIndex + 1}`
+      : `Pages ${base + 1}–${Math.min(base + 2, notebook.pages.length)}`
   const saveLabel =
     store.saveState === 'saving'
       ? 'Enregistrement…'
@@ -760,7 +765,7 @@ export function NotebookView({
               notebook={notebook}
               assets={store.assets}
               index={pageIndex}
-              spread={spread}
+              spread={spread && notebook.pages.length > 1}
               editable={editMode}
               selectedId={selectedId}
               onIndexChange={(index) => {
@@ -820,9 +825,11 @@ export function NotebookView({
                 onAdd={addElement}
                 onPhoto={() => photoInputRef.current?.click()}
                 onDrawing={() => openDrawing()}
+                onStylus={() => setStylusOpen(true)}
                 onSticker={() => addElement('sticker')}
                 onMap={() => setMapPickerOpen(true)}
                 onSettings={() => setInspectorOpen(true)}
+                onMoodboard={notebook.kind === 'inspiration' ? () => setMoodboardOpen(true) : undefined}
               />
             ) : null}
           </div>
@@ -934,6 +941,31 @@ export function NotebookView({
         onClose={() => setDrawing(null)}
         initialAssetId={drawing?.elementId ? activePage.elements.find((element) => element.id === drawing.elementId)?.assetId : undefined}
         onSaved={onDrawingSaved}
+      />
+
+      <StylusPad
+        open={stylusOpen}
+        onClose={() => setStylusOpen(false)}
+        page={activePage}
+        assets={store.assets}
+        pageNumber={pageIndex + 1}
+        onSaved={(assetId) => {
+          updatePage(pageIndex, (page) => ({
+            ...page,
+            sketches: [...(page.sketches ?? []), assetId],
+          }))
+          toast('Annotation ajoutée à la page.')
+        }}
+      />
+
+      <MoodboardStudio
+        open={moodboardOpen}
+        onClose={() => setMoodboardOpen(false)}
+        targetNotebook={notebook}
+        onCreated={(_, index) => {
+          if (typeof index === 'number') setPageIndex(index)
+          setSelectedId(null)
+        }}
       />
 
       <PlacePicker
