@@ -369,13 +369,45 @@ async function fetchUserRepos(): Promise<GithubRepo[]> {
   )
 }
 
+const PAGES_MISS_KEY = 'nocturne.pagesMissing.v1'
+const PAGES_MISS_TTL = 24 * 60 * 60 * 1000
+
+function loadPagesMisses(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PAGES_MISS_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Record<string, string>
+    const now = Date.now()
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([, date]) => now - new Date(date).getTime() < PAGES_MISS_TTL,
+      ),
+    )
+  } catch {
+    return {}
+  }
+}
+
+function markPagesMissing(name: string): void {
+  try {
+    const misses = loadPagesMisses()
+    misses[name] = new Date().toISOString()
+    localStorage.setItem(PAGES_MISS_KEY, JSON.stringify(misses))
+  } catch {
+    // Cache facultatif.
+  }
+}
+
 async function fetchPagesUrl(name: string): Promise<string | null> {
   try {
     const page = await fetchJson<{ html_url?: string }>(
       `https://api.github.com/repos/louskyfly/${name}/pages`,
     )
     return page.html_url ?? null
-  } catch {
+  } catch (caught) {
+    if ((caught as Error & { status?: number }).status === 404) {
+      markPagesMissing(name)
+    }
     return null
   }
 }
@@ -391,6 +423,7 @@ export async function syncGithubProjects(
 ): Promise<{ projects: Project[]; pages: Record<string, string> }> {
   const repos = await fetchUserRepos()
   const pages = { ...knownPages }
+  const misses = loadPagesMisses()
   const apiNames = new Set(repos.map((repo) => repo.name))
   let pageBudget = 6
 
@@ -398,6 +431,7 @@ export async function syncGithubProjects(
     (repo) =>
       !repo.fork &&
       !KNOWN_BY_ID.has(repo.name) &&
+      !misses[repo.name] &&
       !isDeploymentUrl(repo.homepage) &&
       !isDeploymentUrl(pages[repo.name]),
   )
