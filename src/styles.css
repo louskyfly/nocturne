@@ -1656,7 +1656,7 @@ input[type='range']::-moz-range-thumb {
   border-bottom: 1px solid var(--line);
   background: rgba(25, 23, 21, 0.94);
   position: relative;
-  z-index: 50;
+  z-index: 100;
 }
 
 .back-button {
