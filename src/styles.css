@@ -3813,9 +3813,46 @@ input[type='range']::-moz-range-thumb {
   position: absolute;
   top: 4px;
   right: 5px;
-  font-size: 10px;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
   color: var(--ink);
   text-shadow: 0 1px 2px #000;
+}
+
+.moodboard-find-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+
+.moodboard-search-note {
+  font-family: var(--mono);
+  font-size: 8px;
+  color: var(--beige);
+}
+
+.moodboard-credits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.moodboard-credits small {
+  font-size: 7px;
+  color: var(--muted-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .moodboard-photo-add {

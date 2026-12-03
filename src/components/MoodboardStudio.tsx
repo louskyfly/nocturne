@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ImagePlus, Loader2, RefreshCw, Sparkles } from 'lucide-react'
+import { ImagePlus, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react'
 import type { Asset, Notebook, NotebookKind } from '../types'
 import { useStore } from '../lib/store'
 import { createPage } from '../lib/notebook'
@@ -9,6 +9,7 @@ import {
   generateMoodboardPage,
   type MoodboardLayout,
 } from '../lib/moodboard'
+import { findPhotosFromReference, type FoundPhoto } from '../lib/imageSearch'
 import { PageCanvas } from './PageCanvas'
 import { Modal, Spinner, useToast } from './Ui'
 import { cx } from '../lib/utils'
@@ -48,6 +49,9 @@ export function MoodboardStudio({
   const [variant, setVariant] = useState(0)
   const [generated, setGenerated] = useState<ReturnType<typeof generateMoodboardPage> | null>(null)
   const [generating, setGenerating] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const [credits, setCredits] = useState<string[]>([])
+  const [searchNote, setSearchNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [importing, setImporting] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -66,6 +70,8 @@ export function MoodboardStudio({
     setPalette([])
     setVariant(0)
     setGenerated(null)
+    setCredits([])
+    setSearchNote('')
   }, [open])
 
   const togglePhoto = (id: string) => {
@@ -91,12 +97,66 @@ export function MoodboardStudio({
       }
       setSelectedIds((current) => [...current, ...imported.map((asset) => asset.id)].slice(0, 6))
       setGenerated(null)
+      setCredits([])
+      setSearchNote('')
       toast(`${imported.length} image${imported.length > 1 ? 's' : ''} ajoutée${imported.length > 1 ? 's' : ''}.`)
     } catch (error) {
       toast((error as Error).message || 'Import impossible.', 'error')
     } finally {
       setImporting(false)
       if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  const findPhotos = async () => {
+    const reference = selectedIds[0] ? store.assets[selectedIds[0]] : undefined
+    if (!reference) {
+      toast('Choisissez d’abord une image de référence.', 'warning')
+      return
+    }
+    setSearching(true)
+    setSearchNote('Lecture de la palette et de l’ambiance…')
+    try {
+      const result = await findPhotosFromReference(reference, thoughts, 8)
+      const added: FoundPhoto[] = []
+      for (const photo of result.photos) {
+        await store.addAssetObject(photo.asset)
+        added.push(photo)
+      }
+      const allAssets = [reference, ...added.map((photo) => photo.asset)].slice(0, 6)
+      const ids = allAssets.map((asset) => asset.id)
+      const nextVariant = variant + 1
+      const effectiveLayout: MoodboardLayout =
+        allAssets.length <= 3
+          ? layout
+          : layout === 'grid' && allAssets.length <= 4
+            ? 'grid'
+            : 'collage'
+      setSelectedIds(ids)
+      setVariant(nextVariant)
+      setPalette(result.palette)
+      setCredits(added.map((photo) => `${photo.creator} · ${photo.license}`))
+      setSearchNote(
+        `${added.length} photo${added.length > 1 ? 's' : ''} libre${added.length > 1 ? 's' : ''} trouvée${added.length > 1 ? 's' : ''} · composition ${effectiveLayout}`,
+      )
+      setLayout(effectiveLayout)
+      setGenerated(
+        generateMoodboardPage({
+          assets: allAssets,
+          thoughts,
+          title,
+          layout: effectiveLayout,
+          palette: result.palette,
+          variant: nextVariant,
+          credit: 'Photos : Openverse · Creative Commons',
+        }),
+      )
+      toast('Photos trouvées et planche composée.')
+    } catch (error) {
+      setSearchNote('')
+      toast((error as Error).message || 'Recherche visuelle impossible pour le moment.', 'error')
+    } finally {
+      setSearching(false)
     }
   }
 
@@ -239,7 +299,13 @@ export function MoodboardStudio({
                   title={asset.name ?? 'Image'}
                 >
                   <img src={asset.dataUrl} alt="" />
-                  <span>{selectedIds.includes(asset.id) ? '✓' : ''}</span>
+                  <span>
+                    {selectedIds[0] === asset.id
+                      ? 'RÉF'
+                      : selectedIds.includes(asset.id)
+                        ? '✓'
+                        : ''}
+                  </span>
                 </button>
               ))}
               <button
@@ -253,8 +319,27 @@ export function MoodboardStudio({
               </button>
             </div>
             <span className="field-hint">
-              Sélectionnez jusqu’à six images. Les photos importées restent dans votre bibliothèque locale.
+              La première image sélectionnée sert de référence. L’atelier lit sa palette et son
+              ambiance, puis cherche des photos libres qui s’en approchent.
             </span>
+            <div className="moodboard-find-row">
+              <button
+                type="button"
+                className="btn btn-outline btn-small"
+                onClick={() => void findPhotos()}
+                disabled={searching || generating || !selectedIds.length}
+              >
+                {searching ? <Loader2 size={15} className="spin" /> : <Search size={15} strokeWidth={1.7} />}
+                Trouver d’autres photos
+              </button>
+              {searchNote ? <span className="moodboard-search-note">{searchNote}</span> : null}
+            </div>
+            {credits.length ? (
+              <div className="moodboard-credits">
+                <span>Photos libres — Openverse / Creative Commons</span>
+                <small>{credits.join(' · ')}</small>
+              </div>
+            ) : null}
             <input
               ref={fileRef}
               type="file"

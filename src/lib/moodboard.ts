@@ -121,6 +121,7 @@ export function generateMoodboardPage({
   layout,
   palette,
   variant = 0,
+  credit,
 }: {
   assets: Asset[]
   thoughts: string
@@ -128,6 +129,7 @@ export function generateMoodboardPage({
   layout: MoodboardLayout
   palette: string[]
   variant?: number
+  credit?: string
 }): Page {
   const page = createPage({
     title: makeTitle(thoughts, title),
@@ -255,6 +257,20 @@ export function generateMoodboardPage({
         sticker: layout === 'collage' ? 'feather' : layout === 'cinema' ? 'camera' : 'star',
         stickerColor: '#9d553e',
         rotation: 8,
+      }, z),
+    )
+    z += 1
+  }
+
+  if (credit) {
+    elements.push(
+      createElement('text', {
+        x: 0.08, y: 0.965, w: 0.84, h: 0.018,
+        text: credit,
+        fontSize: 0.95,
+        font: 'mono',
+        align: 'center',
+        color: '#8a7659',
       }, z),
     )
   }

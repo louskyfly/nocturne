@@ -30,7 +30,7 @@ npm run preview
 - **Composition libre** : photos (classique, bordure, polaroid, arrondi, papier collé), textes, titres, dates, lieux, légendes, citations, autocollants, rubans, filets, pastilles de couleur, dessins et extraits de carte.
 - **Édition des éléments** : déplacement, redimensionnement, rotation, ordre, suppression, cadrage et légende des photos.
 - **Écriture au stylet** : une couche d’annotation directe sur la page, avec pression du stylet, surligneur, gomme, couleurs et option « stylet seul » pour ignorer la paume sur iPad. Les annotations sont conservées, exportées en PDF et peuvent être effacées depuis les réglages de page.
-- **Moodboard assisté** : depuis Inspiration, choisissez jusqu’à six photos et quelques pensées. L’atelier local extrait une palette, compose une planche (éditoriale, grille, collage ou cinéma) et crée la page. Aucune image ne quitte l’appareil.
+- **Moodboard assisté** : depuis Inspiration, choisissez une image de référence et quelques pensées. L’atelier lit sa palette et son ambiance, cherche des photos libres correspondantes sur Openverse, les filtre par cohérence chromatique, compose une planche (éditoriale, grille, collage ou cinéma) et crée la page. Les images trouvées peuvent être remplacées ou complétées à la main.
 - **Carte des souvenirs** : lieux associés aux pages, recherche Nominatim, ajout manuel, extraits de carte enregistrés dans le carnet.
 - **Recherche globale** : titres, dates, lieux, catégories, légendes et textes des pages.
 - **Chronologie** : tous les souvenirs classés par année, y compris les planches d’inspiration.
