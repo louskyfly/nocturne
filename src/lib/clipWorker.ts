@@ -4,7 +4,10 @@
 // (sujet, ambiance, lumière, composition) ont des vecteurs proches.
 import {
   AutoProcessor,
+  AutoTokenizer,
+  CLIPTextModelWithProjection,
   CLIPVisionModelWithProjection,
+  type PreTrainedTokenizer,
   RawImage,
   env,
   type Processor,
@@ -19,6 +22,7 @@ env.useBrowserCache = true
 type Request =
   | { type: 'load'; id: number }
   | { type: 'embed'; id: number; images: Blob[] }
+  | { type: 'text'; id: number; texts: string[] }
 
 let forceWasm = false
 let onGpu = false
@@ -76,6 +80,51 @@ function load(id: number) {
   return ready
 }
 
+// Encodeur texte : chargé seulement quand l'utilisateur donne des mots,
+// pour que l'IA comprenne exactement ce qu'il cherche (« site web moderne »…).
+let textReady: Promise<{ tokenizer: PreTrainedTokenizer; model: PreTrainedModel }> | null = null
+
+function loadText(id: number) {
+  if (!textReady) {
+    const progress_callback = (event: { status: string; file?: string; loaded?: number; total?: number }) => {
+      if (event.status !== 'progress' || !event.file) return
+      self.postMessage({ type: 'progress', id, loaded: event.loaded ?? 0, total: event.total ?? 0 })
+    }
+    textReady = (async () => {
+      const tokenizer = await AutoTokenizer.from_pretrained(MODEL, { progress_callback })
+      const model = await CLIPTextModelWithProjection.from_pretrained(MODEL, {
+        dtype: 'q8',
+        device: 'wasm',
+        progress_callback,
+      })
+      return { tokenizer, model }
+    })()
+    textReady.catch(() => {
+      textReady = null
+    })
+  }
+  return textReady
+}
+
+function normalizeRows(data: Float32Array, rows: number, dim: number): Float32Array[] {
+  const out: Float32Array[] = []
+  for (let row = 0; row < rows; row++) {
+    const slice = data.subarray(row * dim, (row + 1) * dim)
+    let norm = 0
+    for (let k = 0; k < dim; k++) norm += slice[k] * slice[k]
+    norm = Math.sqrt(norm) || 1
+    out.push(Float32Array.from(slice, (value) => value / norm))
+  }
+  return out
+}
+
+async function embedTexts(id: number, texts: string[]): Promise<Float32Array[]> {
+  const { tokenizer, model } = await loadText(id)
+  const inputs = tokenizer(texts, { padding: true, truncation: true })
+  const { text_embeds } = await model(inputs)
+  return normalizeRows(text_embeds.data as Float32Array, texts.length, text_embeds.dims[1] as number)
+}
+
 let chain: Promise<unknown> = Promise.resolve()
 
 // Une seule inférence à la fois : la session ONNX n'est pas réentrante.
@@ -126,6 +175,9 @@ self.onmessage = async (event: MessageEvent<Request>) => {
     if (request.type === 'load') {
       await load(request.id)
       self.postMessage({ type: 'done', id: request.id })
+    } else if (request.type === 'text') {
+      const vectors = await embedTexts(request.id, request.texts)
+      self.postMessage({ type: 'done', id: request.id, vectors })
     } else {
       const vectors = await embed(request.images)
       self.postMessage({ type: 'done', id: request.id, vectors })

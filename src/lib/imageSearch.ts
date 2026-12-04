@@ -67,7 +67,7 @@ function getWorker(): Worker {
 }
 
 function call(
-  message: { type: 'load' } | { type: 'embed'; images: Blob[] },
+  message: { type: 'load' } | { type: 'embed'; images: Blob[] } | { type: 'text'; texts: string[] },
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<(Float32Array | null)[]> {
   const id = ++requestId
@@ -83,6 +83,14 @@ export function loadVisualAI(onProgress?: (loaded: number, total: number) => voi
 
 async function embedBlobs(blobs: Blob[]): Promise<(Float32Array | null)[]> {
   return call({ type: 'embed', images: blobs })
+}
+
+async function embedTexts(
+  texts: string[],
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<Float32Array[]> {
+  const vectors = await call({ type: 'text', texts }, onProgress)
+  return vectors.filter((vector): vector is Float32Array => Boolean(vector))
 }
 
 function dot(a: Float32Array, b: Float32Array, offset = 0): number {
@@ -129,10 +137,13 @@ interface ScoredConcept extends Concept {
 function readImage(
   vector: Float32Array,
   concepts: { list: Concept[]; vectors: Float32Array; dim: number },
+  words: Float32Array | null = null,
 ): Record<Concept['category'], ScoredConcept[]> {
   const groups: Record<string, ScoredConcept[]> = {}
   concepts.list.forEach((concept, index) => {
-    const score = dot(vector, concepts.vectors, index * concepts.dim) * 100
+    // Les mots donnés orientent fortement la lecture de l'image.
+    const bias = words ? dot(words, concepts.vectors, index * concepts.dim) * 30 : 0
+    const score = dot(vector, concepts.vectors, index * concepts.dim) * 100 + bias
     ;(groups[concept.category] ??= []).push({ ...concept, index, p: score })
   })
   for (const list of Object.values(groups)) {
@@ -227,7 +238,136 @@ const THOUGHT_WORDS: Record<string, string> = {
   livre: 'book',
   livres: 'books',
   musique: 'music',
+  site: 'website',
+  sites: 'websites',
+  web: 'web',
+  internet: 'website',
+  appli: 'app',
+  application: 'app',
+  app: 'app',
+  interface: 'interface',
+  ecran: 'screen',
+  écran: 'screen',
+  ecrans: 'screens',
+  écrans: 'screens',
+  ordinateur: 'computer',
+  telephone: 'smartphone',
+  téléphone: 'smartphone',
+  mobile: 'mobile',
+  moderne: 'modern',
+  modernes: 'modern',
+  epure: 'clean',
+  épuré: 'clean',
+  epuree: 'clean',
+  épurée: 'clean',
+  sombre: 'dark',
+  clair: 'light',
+  logo: 'logo',
+  marque: 'brand',
+  typographie: 'typography',
+  police: 'typography',
+  maquette: 'mockup',
+  design: 'design',
+  graphisme: 'graphic design',
+  graphique: 'graphic',
+  boutique: 'shop',
+  portfolio: 'portfolio',
+  tableau: 'dashboard',
+  degrade: 'gradient',
+  dégradé: 'gradient',
+  degrades: 'gradients',
+  dégradés: 'gradients',
+  futuriste: 'futuristic',
+  elegant: 'elegant',
+  élégant: 'elegant',
+  luxe: 'luxury',
+  colore: 'colorful',
+  coloré: 'colorful',
+  coloree: 'colorful',
+  colorée: 'colorful',
+  noir: 'black',
+  blanc: 'white',
+  rouge: 'red',
+  bleu: 'blue',
+  vert: 'green',
+  jaune: 'yellow',
+  rose: 'pink',
+  violet: 'purple',
+  orange: 'orange',
+  gris: 'grey',
+  ville: 'city',
+  voiture: 'car',
+  sport: 'sport',
+  jeu: 'game',
+  jeux: 'games',
+  affiche: 'poster',
+  magazine: 'magazine',
+  illustration: 'illustration',
+  vintage: 'vintage',
+  retro: 'retro',
+  rétro: 'retro',
 }
+
+// Expressions de plusieurs mots, traduites avant le mot à mot.
+const THOUGHT_PHRASES: [RegExp, string][] = [
+  [/\bsites? (web|internet)\b/g, 'website'],
+  [/\bpages? d.?accueil\b/g, 'landing page'],
+  [/\bmise en page\b/g, 'layout'],
+  [/\bmode sombre\b/g, 'dark mode'],
+  [/\bappli(cation)? mobile\b/g, 'mobile app'],
+  [/\btableau de bord\b/g, 'dashboard'],
+  [/\bidentite visuelle\b/g, 'brand identity'],
+  [/\bnoir et blanc\b/g, 'black and white'],
+  [/\ben ligne\b/g, 'online'],
+]
+
+const STOP_WORDS = new Set(['pour', 'avec', 'dans', 'une', 'des', 'les', 'mais', 'sur', 'pas', 'qui', 'que', 'est', 'tres', 'plus', 'style', 'genre', 'type', 'facon'])
+
+function translateLocally(thoughts: string): string {
+  let text = normalize(thoughts).replace(/[^a-z0-9\s'’-]/g, ' ')
+  const kept: string[] = []
+  for (const [pattern, english] of THOUGHT_PHRASES) {
+    text = text.replace(pattern, () => {
+      kept.push(english)
+      return ' '
+    })
+  }
+  for (const word of text.split(/[\s'’]+/)) {
+    if (word.length < 2 || STOP_WORDS.has(word)) continue
+    kept.push(THOUGHT_WORDS[word] ?? word)
+  }
+  // Le français met l'adjectif après le nom : « site moderne » → « modern website ».
+  const adjectives = new Set(['modern', 'clean', 'dark', 'light', 'minimal', 'colorful', 'elegant', 'luxury', 'futuristic', 'vintage', 'retro', 'warm', 'soft', 'calm', 'black', 'white', 'red', 'blue', 'green', 'yellow', 'pink', 'purple', 'orange', 'grey'])
+  const adj = kept.filter((word) => adjectives.has(word))
+  const rest = kept.filter((word) => !adjectives.has(word))
+  return [...new Set([...adj, ...rest])].join(' ').trim()
+}
+
+// Traduction des mots de l'utilisateur en anglais (langue de l'IA visuelle).
+async function translateThoughts(thoughts: string): Promise<string> {
+  const local = translateLocally(thoughts)
+  const clean = thoughts.trim()
+  if (!clean) return ''
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 3500)
+    const params = new URLSearchParams({ q: clean.slice(0, 200), langpair: 'fr|en' })
+    const response = await fetch(`https://api.mymemory.translated.net/get?${params}`, { signal: controller.signal })
+    clearTimeout(timer)
+    if (response.ok) {
+      const data = (await response.json()) as { responseStatus?: number; responseData?: { translatedText?: string } }
+      const text = data.responseData?.translatedText?.trim()
+      if (data.responseStatus === 200 && text && !/MYMEMORY|QUERY LENGTH/i.test(text)) {
+        return text.replace(/[^\p{L}\p{N}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+      }
+    }
+  } catch {
+    // Hors ligne ou service lent : traduction locale.
+  }
+  return local
+}
+
+const DIGITAL = /website|web design|landing page|interface|\bapps?\b|dashboard|ecommerce|portfolio|mockup|logo|brand identity|layout|magazine|infographic|graphic design|icon|3d render|glassmorphism|dark mode|bento|swiss design|flat design|brutalist|ui\b|ux\b/
 
 function thoughtConcepts(thoughts: string, list: Concept[]): number[] {
   const tokens = normalize(thoughts)
@@ -295,13 +435,14 @@ function fromOpenverse(results: OpenverseResult[]): Candidate[] {
     }))
 }
 
-async function searchOpenverse(query: string): Promise<Candidate[]> {
+async function searchOpenverse(query: string, photosOnly = true): Promise<Candidate[]> {
   const params = new URLSearchParams({
     q: query,
     page_size: '20',
     mature: 'false',
-    category: 'photograph',
   })
+  // Captures d'écran, maquettes, graphisme : pas seulement des « photographies ».
+  if (photosOnly) params.set('category', 'photograph')
   const data = await fetchJson<{ results: OpenverseResult[] }>(`https://api.openverse.org/v1/images/?${params}`)
   return fromOpenverse(data.results ?? [])
 }
@@ -395,12 +536,22 @@ async function embedCandidates(candidates: Candidate[], onEach?: (done: number) 
 
 // ---------------------------------------------------------------- Sélection
 
-function scoreAll(candidates: Candidate[], reference: Float32Array, intent: Float32Array | null) {
+function scoreAll(
+  candidates: Candidate[],
+  reference: Float32Array,
+  intent: Float32Array | null,
+  weight = 0.22,
+  avoid: Float32Array | null = null,
+) {
   for (const candidate of candidates) {
     if (!candidate.vector) continue
     const similarity = dot(reference, candidate.vector)
     candidate.similarity = similarity
-    candidate.score = intent ? 0.78 * similarity + 0.22 * dot(intent, candidate.vector) : similarity
+    // texte↔image : des valeurs plus basses (~0.2–0.35), on les remet à l'échelle.
+    let score = intent ? (1 - weight) * similarity + weight * dot(intent, candidate.vector) * 3 : similarity
+    // Ce que l'utilisateur ne veut pas (ex. « moderne » → pas de vieux sites des années 2000).
+    if (avoid) score -= 0.5 * weight * dot(avoid, candidate.vector) * 3
+    candidate.score = score
   }
 }
 
@@ -471,22 +622,30 @@ async function toPhoto(candidate: Candidate): Promise<FoundPhoto | null> {
   }
 }
 
-function buildQueries(groups: Record<Concept['category'], ScoredConcept[]>, thoughts: Concept[]): string[] {
+function buildQueries(
+  groups: Record<Concept['category'], ScoredConcept[]>,
+  thoughts: Concept[],
+  phrase = '',
+): string[] {
   const subjects = groups.subject.filter((entry, index) => index === 0 || entry.p > 0.1).slice(0, 3)
   const main = subjects[0].en
   const mood = groups.mood[0]
   const light = groups.light[0]
   const style = groups.style[0]
+  const words = phrase.split(' ').filter(Boolean)
+  const short = words.slice(0, 4).join(' ')
   const queries = [
+    ...(phrase ? [short, words.length > 1 ? words.slice(-2).join(' ') : '', short.includes(main) ? '' : `${words[0]} ${main}`] : []),
     main,
-    ...thoughts.slice(0, 2).map((concept) => `${concept.en} ${main}`),
-    light.p > 0.18 ? `${main} ${light.en}` : '',
-    mood.p > 0.18 ? `${mood.en.split(' ')[0]} ${main}` : '',
-    style.p > 0.18 ? `${style.en} ${main}` : '',
+    ...thoughts.slice(0, 2).map((concept) => (concept.en.includes(main) || main.includes(concept.en) ? concept.en : `${concept.en} ${main}`)),
+    light.p > 0.18 && !phrase ? `${main} ${light.en}` : '',
+    mood.p > 0.18 && !phrase ? `${mood.en.split(' ')[0]} ${main}` : '',
+    style.p > 0.18 && !main.includes(style.en) ? `${style.en} ${main}` : '',
+    ...(DIGITAL.test(`${phrase} ${main}`) ? ['ui design', 'landing page design', 'app ui screens'] : []),
     ...subjects.slice(1).map((entry) => entry.en),
     ...thoughts.slice(2, 4).map((concept) => concept.en),
   ]
-  return [...new Set(queries.map((query) => query.trim()).filter(Boolean))].slice(0, 7)
+  return [...new Set(queries.map((query) => query.trim()).filter(Boolean))].slice(0, phrase ? 9 : 7)
 }
 
 export async function findPhotosFromReference(
@@ -513,18 +672,61 @@ export async function findPhotosFromReference(
   const [referenceVector] = await embedBlobs([referenceBlob])
   if (!referenceVector) throw new Error('L’IA n’a pas pu lire cette image.')
 
-  const groups = readImage(referenceVector, concepts)
-  const thoughtIndexes = thoughtConcepts(thoughts, concepts.list)
+  // Les mots de l'utilisateur : traduits, puis compris directement par l'IA.
+  const phrase = thoughts.trim() ? await translateThoughts(thoughts) : ''
+  let words: Float32Array | null = null
+  let avoid: Float32Array | null = null
+  if (phrase) {
+    onProgress(`Compréhension de tes mots : « ${phrase} »…`)
+    try {
+      let seenText = 0
+      const vectors = await embedTexts([phrase, `a screenshot or photo of ${phrase}`], (loaded, total) => {
+        if (total > 0 && loaded < total) {
+          seenText = Math.max(seenText, Math.min(99, Math.round((loaded / total) * 100)))
+          onProgress(`Téléchargement de la compréhension des mots (1re fois seulement) · ${seenText} %`)
+        }
+      })
+      if (/\b(modern|contemporary|new|current|recent|trendy|clean|sleek)\b/.test(phrase)) {
+        const [old] = await embedTexts(['an old outdated low quality web page from the 2000s, dated design'])
+        avoid = old ?? null
+      }
+      if (vectors.length) {
+        words = new Float32Array(concepts.dim)
+        for (const vector of vectors) for (let k = 0; k < words.length; k++) words[k] += vector[k]
+      }
+    } catch {
+      words = null
+    }
+  }
+
+  // Sans l'encodeur texte, repli sur le dictionnaire ; avec, l'IA choisit elle-même les concepts proches.
+  const thoughtIndexes = words ? [] : thoughtConcepts(thoughts, concepts.list)
+  if (words) {
+    // Concepts les plus proches des mots, même sans correspondance exacte.
+    const norm = Math.sqrt(dot(words, words)) || 1
+    for (let k = 0; k < words.length; k++) words[k] /= norm
+    const close = concepts.list
+      .map((_, index) => ({ index, sim: dot(words!, concepts.vectors, index * concepts.dim) }))
+      .sort((a, b) => b.sim - a.sim)
+      .slice(0, 4)
+      .map((entry) => entry.index)
+    for (const index of close) if (!thoughtIndexes.includes(index)) thoughtIndexes.push(index)
+  }
   const thoughtList = thoughtIndexes.map((index) => concepts.list[index])
+  const groups = readImage(referenceVector, concepts, words)
+
   let intent: Float32Array | null = null
-  if (thoughtIndexes.length) {
+  if (thoughtIndexes.length || words) {
     intent = new Float32Array(concepts.dim)
     for (const index of thoughtIndexes) {
       for (let k = 0; k < concepts.dim; k++) intent[k] += concepts.vectors[index * concepts.dim + k]
     }
+    if (words) for (let k = 0; k < concepts.dim; k++) intent[k] += words[k] * Math.max(2, thoughtIndexes.length)
     const norm = Math.sqrt(dot(intent, intent)) || 1
     for (let k = 0; k < intent.length; k++) intent[k] /= norm
   }
+  // Avec des mots, ils pèsent presque autant que l'image elle-même.
+  const intentWeight = words ? 0.45 : 0.22
 
   const seen = [
     groups.subject[0],
@@ -536,16 +738,19 @@ export async function findPhotosFromReference(
   ]
     .filter((entry): entry is ScoredConcept => Boolean(entry))
     .map((entry) => entry.fr)
+  for (const concept of thoughtList.slice(0, 3).reverse()) if (!seen.includes(concept.fr)) seen.unshift(concept.fr)
   onProgress(`L’IA voit : ${seen.join(', ')}`)
 
-  const queries = buildQueries(groups, thoughtList)
+  const queries = buildQueries(groups, thoughtList, phrase)
+
+  const digital = DIGITAL.test(`${phrase} ${groups.subject[0].en} ${groups.style[0].en}`)
   const pool = new Map<string, Candidate>()
   const add = (list: Candidate[]) => {
     for (const candidate of list) if (!pool.has(candidate.key)) pool.set(candidate.key, candidate)
   }
   await Promise.all(
     queries.flatMap((query, index) => [
-      searchOpenverse(query).then(add).catch(() => {}),
+      searchOpenverse(query, !digital).then(add).catch(() => {}),
       index < 4 ? searchCommons(query).then(add).catch(() => {}) : Promise.resolve(),
     ]),
   )
@@ -557,7 +762,7 @@ export async function findPhotosFromReference(
   await embedCandidates(firstRound, (done) =>
     onProgress(`L’IA compare ${Math.min(done, firstRound.length)} / ${firstRound.length} images à la référence…`),
   )
-  scoreAll(firstRound, referenceVector, intent)
+  scoreAll(firstRound, referenceVector, intent, intentWeight, avoid)
 
   // Second tour : les images « liées » aux meilleures trouvailles Openverse.
   const leaders = firstRound
@@ -571,7 +776,7 @@ export async function findPhotosFromReference(
     await embedCandidates(secondRound, (done) =>
       onProgress(`Exploration d’images voisines · ${Math.min(done, secondRound.length)} / ${secondRound.length}`),
     )
-    scoreAll(secondRound, referenceVector, intent)
+    scoreAll(secondRound, referenceVector, intent, intentWeight, avoid)
   }
 
   const chosen = pickDiverse([...pool.values()], limit + 2)

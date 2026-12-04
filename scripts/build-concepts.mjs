@@ -10,7 +10,7 @@ const model = await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: 
 
 const concepts = []
 for (const [category, { prompt, items }] of Object.entries(CATEGORIES)) {
-  for (const [fr, en] of items) concepts.push({ category, fr, en, prompt: prompt(en) })
+  for (const [fr, en, custom] of items) concepts.push({ category, fr, en, prompt: custom ?? prompt(en) })
 }
 const dim = 512
 const out = new Float32Array(concepts.length * dim)

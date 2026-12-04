@@ -195,7 +195,7 @@ export function MoodboardSheet({
             className="input"
             value={thoughts}
             onChange={(event) => setThoughts(event.target.value)}
-            placeholder="Mots-clés pour orienter l’IA : brume, néon, hiver…"
+            placeholder="Tes mots pour guider l’IA : site web moderne, brume, néon…"
           />
         </div>
 

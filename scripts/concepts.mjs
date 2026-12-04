@@ -58,6 +58,12 @@ export const CATEGORIES = {
       ['papier', 'paper texture'], ['eau', 'water surface'], ['sable', 'sand texture'], ['cuir', 'leather'],
       ['lin', 'linen fabric'], ['abstrait', 'abstract shapes'], ['motif géométrique', 'geometric pattern'],
       ['dégradé', 'color gradient'], ['fumée', 'smoke'], ['feu', 'fire flames'], ['bulles', 'bubbles'],
+      ['site web', 'website', 'a screenshot of a website'], ['design web', 'web design', 'a modern web design layout'], ['page d’accueil', 'website landing page', 'a screenshot of a website landing page'],
+      ['interface', 'user interface design', 'a user interface design on screen'], ['appli mobile', 'mobile app interface', 'a screenshot of a mobile app interface'], ['tableau de bord', 'dashboard interface', 'a screenshot of a dashboard interface'],
+      ['site e-commerce', 'ecommerce website', 'a screenshot of an online shop website'], ['portfolio en ligne', 'portfolio website', 'a screenshot of a portfolio website'], ['maquette sur écran', 'website mockup on laptop screen'],
+      ['écrans d’appli', 'smartphone app screens', 'smartphone screens showing an app'], ['logo', 'logo design', 'a logo design'], ['identité visuelle', 'brand identity design', 'a brand identity design presentation'],
+      ['mise en page', 'editorial layout design'], ['magazine', 'magazine layout'], ['infographie', 'infographic', 'an infographic'],
+      ['design graphique', 'graphic design', 'a graphic design composition'], ['icônes', 'icon set', 'a set of flat icons'], ['3D', '3d render', 'a 3d render'],
     ],
   },
   style: {
@@ -73,6 +79,9 @@ export const CATEGORIES = {
       ['romantique', 'romantic'], ['gothique', 'gothic'], ['streetwear', 'streetwear'], ['sportif', 'sporty'],
       ['aérien', 'aerial drone'], ['macro', 'macro close-up'], ['grand angle', 'wide landscape'],
       ['flou artistique', 'bokeh'], ['nature morte', 'still life'], ['lo-fi', 'lo-fi'], ['y2k', 'y2k'],
+      ['moderne', 'modern'], ['épuré', 'clean'], ['design plat', 'flat design'], ['glassmorphisme', 'glassmorphism'],
+      ['mode sombre', 'dark mode'], ['grille bento', 'bento grid layout'], ['style suisse', 'swiss design'],
+      ['néo-brutaliste', 'neo brutalist'], ['dégradés vifs', 'vibrant gradient'],
     ],
   },
   mood: {

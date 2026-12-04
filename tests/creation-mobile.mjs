@@ -5,6 +5,8 @@ import path from 'node:path'
 
 const reference = process.argv[2]
 const withAI = process.argv.includes('--ai')
+const wordsArg = process.argv.find((arg) => arg.startsWith('--words='))
+const words = wordsArg ? wordsArg.slice(8) : ''
 const base = process.env.BASE_URL ?? 'http://localhost:4176/nocturne/'
 const proxyEnv = process.env.HTTPS_PROXY || process.env.HTTP_PROXY
 let proxy
@@ -17,6 +19,7 @@ const context = await browser.newContext({ ...devices['iPhone 13'], locale: 'fr-
 const page = await context.newPage()
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
+page.on('console', (m) => m.text().startsWith('[moodboard]') && console.log(m.text()))
 const shot = (name) => page.screenshot({ path: path.resolve(`.openchamber/${name}.png`) })
 
 await page.goto(`${base}#/`, { waitUntil: 'networkidle' })
@@ -48,6 +51,7 @@ if (withAI) {
   await page.getByRole('button', { name: 'Moodboard IA' }).tap()
   await page.locator('.mbs input[type=file]').setInputFiles(reference)
   await page.waitForTimeout(800)
+  if (words) await page.locator('.mbs-fields input').nth(1).fill(words)
   await page.getByRole('button', { name: /Trouver des photos/ }).tap()
   const t0 = Date.now()
   let last = ''
@@ -62,6 +66,8 @@ if (withAI) {
   await page.waitForTimeout(800)
   console.log('concepts', await page.locator('.mbs-concepts').innerText().catch(() => ''))
   await shot('m-moodboard-results')
+  await page.locator('.mbs-grid').scrollIntoViewIfNeeded().catch(() => {})
+  await page.locator('.mbs-grid').screenshot({ path: path.resolve('.openchamber/m-moodboard-grid.png') }).catch(() => {})
   await page.locator('.mbs-photo').nth(1).tap()
   await page.getByRole('button', { name: /Créer la carte/ }).tap()
   await page.waitForTimeout(600)
