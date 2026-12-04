@@ -22,7 +22,6 @@ import { useStore } from '../lib/store'
 import { Cover } from './Cover'
 import { NotebookDialog } from './NotebookDialog'
 import { ExportDialog } from './ExportDialog'
-import { MoodboardStudio } from './MoodboardStudio'
 import { Field, Modal, EmptyState, useToast } from './Ui'
 import { downloadBlob, formatUpdated, plural } from '../lib/utils'
 import { coverStyleLabel, notebookStats } from '../lib/notebook'
@@ -36,7 +35,7 @@ export function Library({
 }) {
   const store = useStore()
   const { toast } = useToast()
-  const [kind, setKind] = useState<NotebookKind>('memories')
+  const kind = 'memories' as NotebookKind
   const [folderFilter, setFolderFilter] = useState<FolderFilter>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Notebook | null>(null)
@@ -47,7 +46,7 @@ export function Library({
   const [folderDialog, setFolderDialog] = useState<{ mode: 'create' | 'rename'; folder?: FolderType } | null>(null)
   const [folderName, setFolderName] = useState('')
   const [folderManagerOpen, setFolderManagerOpen] = useState(false)
-  const [moodboardOpen, setMoodboardOpen] = useState(false)
+  const [, setMoodboardOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const importRef = useRef<HTMLInputElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -178,39 +177,6 @@ export function Library({
 
   return (
     <div className="library">
-      <div className="library-kind-switch" role="tablist" aria-label="Type de carnet">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={kind === 'memories'}
-          className={kind === 'memories' ? 'is-active' : ''}
-          onClick={() => {
-            setKind('memories')
-            setFolderFilter('all')
-            setFilter('')
-          }}
-        >
-          <BookOpen size={16} strokeWidth={1.6} />
-          <span>Souvenirs</span>
-          <em>{memories.length}</em>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={kind === 'inspiration'}
-          className={kind === 'inspiration' ? 'is-active' : ''}
-          onClick={() => {
-            setKind('inspiration')
-            setFolderFilter('all')
-            setFilter('')
-          }}
-        >
-          <Sparkles size={16} strokeWidth={1.6} />
-          <span>Inspiration</span>
-          <em>{inspirations.length}</em>
-        </button>
-      </div>
-
       <div className="library-hero">
         <div className="library-hero-copy">
           <div className="eyebrow">{isInspiration ? 'Le mur des idées' : 'Atelier de souvenirs'}</div>
@@ -554,13 +520,6 @@ export function Library({
         />
       ) : null}
 
-      <MoodboardStudio
-        open={moodboardOpen}
-        onClose={() => setMoodboardOpen(false)}
-        kind="inspiration"
-        folderId={folderForCreate}
-        onCreated={(notebookId) => onOpenNotebook(notebookId, 0)}
-      />
 
       <Modal
         open={Boolean(deleteTarget)}
@@ -626,7 +585,7 @@ export function Library({
           />
         </Field>
         <p className="field-hint">
-          Les dossiers sont propres à chaque partie : Souvenirs et Inspiration.
+          Range tes carnets de souvenirs par thème.
         </p>
       </Modal>
 

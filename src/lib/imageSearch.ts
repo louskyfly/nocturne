@@ -549,7 +549,9 @@ export async function findPhotosFromReference(
       index < 4 ? searchCommons(query).then(add).catch(() => {}) : Promise.resolve(),
     ]),
   )
-  const firstRound = [...pool.values()].slice(0, 110)
+  // Sur téléphone, moins d'images à comparer pour rester rapide.
+  const compact = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+  const firstRound = [...pool.values()].slice(0, compact ? 72 : 110)
   if (!firstRound.length) throw new Error('Aucune image trouvée en ligne pour le moment. Réessayez dans un instant.')
 
   await embedCandidates(firstRound, (done) =>
@@ -564,7 +566,7 @@ export async function findPhotosFromReference(
     .slice(0, 3)
   const before = new Set(pool.keys())
   await Promise.all(leaders.map((leader) => relatedOpenverse(leader.openverseId!).then(add).catch(() => {})))
-  const secondRound = [...pool.values()].filter((candidate) => !before.has(candidate.key)).slice(0, 32)
+  const secondRound = [...pool.values()].filter((candidate) => !before.has(candidate.key)).slice(0, compact ? 20 : 32)
   if (secondRound.length) {
     await embedCandidates(secondRound, (done) =>
       onProgress(`Exploration d’images voisines · ${Math.min(done, secondRound.length)} / ${secondRound.length}`),

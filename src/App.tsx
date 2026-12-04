@@ -6,6 +6,7 @@ import {
   FolderGit2,
   Map as MapIcon,
   Search,
+  Sparkles,
   X,
 } from 'lucide-react'
 import { StoreProvider, useStore } from './lib/store'
@@ -17,6 +18,8 @@ import { TimelineView } from './components/TimelineView'
 import { SearchView } from './components/SearchView'
 import { NotebookView } from './components/NotebookView'
 import { ProjectsView } from './components/ProjectsView'
+import { CreationView } from './components/CreationView'
+import { CreationProvider } from './lib/creationStore'
 
 type Route =
   | { name: 'library' }
@@ -25,6 +28,7 @@ type Route =
   | { name: 'timeline' }
   | { name: 'search'; query?: string }
   | { name: 'projects' }
+  | { name: 'creation' }
 
 function parseHash(): Route {
   const raw = window.location.hash.replace(/^#\/?/, '')
@@ -40,6 +44,7 @@ function parseHash(): Route {
   }
   if (parts[0] === 'chronologie') return { name: 'timeline' }
   if (parts[0] === 'projets') return { name: 'projects' }
+  if (parts[0] === 'creation') return { name: 'creation' }
   if (parts[0] === 'recherche') {
     const params = new URLSearchParams(queryPart ?? '')
     return { name: 'search', query: params.get('q') ?? undefined }
@@ -82,6 +87,14 @@ function GlobalHeader({ route }: { route: Route }) {
         </button>
         <button
           type="button"
+          className={route.name === 'creation' ? 'is-active' : ''}
+          onClick={() => navigate('/creation')}
+        >
+          <Sparkles size={17} strokeWidth={1.6} />
+          <span>Création</span>
+        </button>
+        <button
+          type="button"
           className={route.name === 'map' ? 'is-active' : ''}
           onClick={() => navigate('/carte')}
         >
@@ -109,6 +122,8 @@ function GlobalHeader({ route }: { route: Route }) {
         <span className="app-header-count">
           {route.name === 'projects'
             ? `${projects.length} projets`
+            : route.name === 'creation'
+              ? 'idées & prompts'
             : `${store.notebooks.length} ${store.notebooks.length > 1 ? 'carnets' : 'carnet'}`}
         </span>
         <button
@@ -147,6 +162,7 @@ function Shell() {
       timeline: 'Chronologie — Nocturne',
       search: 'Recherche — Nocturne',
       projects: 'Projets — Nocturne',
+      creation: 'Création — Nocturne',
     }
     document.title = titles[route.name]
   }, [route.name])
@@ -197,6 +213,9 @@ function Shell() {
             />
           ) : null}
           {route.name === 'projects' ? <ProjectsView /> : null}
+          {route.name === 'creation' ? (
+            <CreationView onOpenNotebook={(id) => navigate(`/carnet/${id}/0`)} />
+          ) : null}
         </div>
       </div>
     )
@@ -215,7 +234,9 @@ export default function App() {
     <ToastProvider>
       <StoreProvider>
         <ProjectLibraryProvider>
-          <Shell />
+          <CreationProvider>
+            <Shell />
+          </CreationProvider>
         </ProjectLibraryProvider>
       </StoreProvider>
     </ToastProvider>

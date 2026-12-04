@@ -102,3 +102,14 @@ public/             icônes, visuels de projets
 ## Notes
 
 Le carnet « Carnet de bienvenue » créé au premier lancement est un exemple : il peut être supprimé ou conservé comme guide. Après suppression du dernier carnet, la bibliothèque reste vide (le carnet d’exemple ne réapparaît pas).
+
+
+## Espace Création
+
+Onglet **Création** (remplace l’ancien mode Inspiration) : des cartes pour les prompts, les idées et les moodboards IA.
+- Prompt : texte en police mono, tags, bouton Copier.
+- Idée : texte + photo facultative.
+- Moodboard IA : une photo de référence → l’IA visuelle (CLIP, sur l’appareil) cherche des photos libres qui lui ressemblent (Openverse, Wikimedia Commons) → on retire celles qu’on n’aime pas → une carte avec palette et crédits.
+- Filtres, recherche, épingles, couleurs. Données dans IndexedDB `nocturne-creation`, à part des carnets.
+- Pensé téléphone : barre d’onglets en bas, bouton + au pouce, fiches en bas d’écran.
+- L’appli se met à jour seule (vérif au lancement, au retour sur l’appli et toutes les 30 min).
