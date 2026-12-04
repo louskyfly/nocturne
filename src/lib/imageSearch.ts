@@ -452,6 +452,69 @@ async function relatedOpenverse(id: string): Promise<Candidate[]> {
   return fromOpenverse(data.results ?? [])
 }
 
+// Are.na : planches façon Pinterest tenues par des designers, avec des sites et
+// interfaces récents. Lecture publique (CORS ouvert, 30 requêtes / min sans compte).
+const ARENA_DESIGN_CHANNELS = [
+  'web-design-jbg6gddeq10',
+  'web-pdxasb8ggam',
+  'ui-ux-8u48hz_9tlo',
+  'cool-websites-9ecxxoa1doq',
+  'web-p46hbqdtupe',
+  'design-csgih54c3wc',
+]
+
+interface ArenaBlock {
+  id: number
+  type: string
+  title?: string | null
+  user?: { name?: string }
+  source?: { url?: string; provider?: { name?: string } } | null
+  image?: { width?: number; small?: { src?: string }; medium?: { src?: string } } | null
+}
+
+async function searchArena(channel: string, page: number): Promise<Candidate[]> {
+  const data = await fetchJson<{ data?: ArenaBlock[] }>(
+    `https://api.are.na/v3/channels/${channel}/contents?per=24&page=${page}`,
+  )
+  return (data.data ?? []).flatMap((block) => {
+    const thumb = block.image?.small?.src
+    if (!thumb || (block.image?.width ?? 999) < 300) return []
+    const site = block.source?.provider?.name?.replace(/^www\./, '')
+    return [
+      {
+        key: `ar:${block.id}`,
+        thumb,
+        large: block.image?.medium?.src ?? thumb,
+        title: block.title ?? site ?? 'Are.na',
+        creator: site ? `${site} · via ${block.user?.name ?? 'Are.na'}` : `via ${block.user?.name ?? 'Are.na'}`,
+        license: 'Référence Are.na',
+        sourceUrl: block.source?.url ?? `https://www.are.na/block/${block.id}`,
+      },
+    ]
+  })
+}
+
+async function searchArenaDesign(): Promise<Candidate[]> {
+  // Pages récentes (designs actuels), un peu de hasard pour varier à chaque relance.
+  const lists = await Promise.all(
+    ARENA_DESIGN_CHANNELS.map((channel) =>
+      searchArena(channel, 1 + Math.floor(Math.random() * 3)).catch(() => [] as Candidate[]),
+    ),
+  )
+  const merged: Candidate[] = []
+  for (let index = 0; merged.length < 160; index++) {
+    let added = false
+    for (const list of lists) {
+      if (list[index]) {
+        merged.push(list[index])
+        added = true
+      }
+    }
+    if (!added) break
+  }
+  return merged
+}
+
 interface CommonsPage {
   pageid: number
   title: string
@@ -748,15 +811,18 @@ export async function findPhotosFromReference(
   const add = (list: Candidate[]) => {
     for (const candidate of list) if (!pool.has(candidate.key)) pool.set(candidate.key, candidate)
   }
+  // Design / sites : d'abord Are.na (designs actuels), un peu d'Openverse en complément.
+  const arena = digital ? await searchArenaDesign() : []
+  add(arena)
   await Promise.all(
-    queries.flatMap((query, index) => [
+    (digital && arena.length ? queries.slice(0, 2) : queries).flatMap((query, index) => [
       searchOpenverse(query, !digital).then(add).catch(() => {}),
-      index < 4 ? searchCommons(query).then(add).catch(() => {}) : Promise.resolve(),
+      index < 4 && !(digital && arena.length) ? searchCommons(query).then(add).catch(() => {}) : Promise.resolve(),
     ]),
   )
   // Sur téléphone, moins d'images à comparer pour rester rapide.
   const compact = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
-  const firstRound = [...pool.values()].slice(0, compact ? 72 : 110)
+  const firstRound = [...pool.values()].slice(0, digital && arena.length ? (compact ? 96 : 140) : compact ? 72 : 110)
   if (!firstRound.length) throw new Error('Aucune image trouvée en ligne pour le moment. Réessayez dans un instant.')
 
   await embedCandidates(firstRound, (done) =>
