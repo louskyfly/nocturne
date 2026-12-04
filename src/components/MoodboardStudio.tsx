@@ -115,9 +115,9 @@ export function MoodboardStudio({
       return
     }
     setSearching(true)
-    setSearchNote('Lecture de la palette et de l’ambiance…')
+    setSearchNote('Préparation de l’IA visuelle…')
     try {
-      const result = await findPhotosFromReference(reference, thoughts, 8)
+      const result = await findPhotosFromReference(reference, thoughts, 8, setSearchNote)
       const added: FoundPhoto[] = []
       for (const photo of result.photos) {
         await store.addAssetObject(photo.asset)
@@ -136,8 +136,9 @@ export function MoodboardStudio({
       setVariant(nextVariant)
       setPalette(result.palette)
       setCredits(added.map((photo) => `${photo.creator} · ${photo.license}`))
+      const meanSimilarity = Math.round((added.reduce((sum, photo) => sum + photo.similarity, 0) / Math.max(1, added.length)) * 100)
       setSearchNote(
-        `${added.length} photo${added.length > 1 ? 's' : ''} libre${added.length > 1 ? 's' : ''} trouvée${added.length > 1 ? 's' : ''} · composition ${effectiveLayout}`,
+        `L’IA voit : ${result.concepts.join(', ')} · ${added.length} photo${added.length > 1 ? 's' : ''} proche${added.length > 1 ? 's' : ''} (ressemblance ${meanSimilarity} %)`,
       )
       setLayout(effectiveLayout)
       setGenerated(
@@ -148,7 +149,7 @@ export function MoodboardStudio({
           layout: effectiveLayout,
           palette: result.palette,
           variant: nextVariant,
-          credit: 'Photos : Openverse · Creative Commons',
+          credit: 'Photos libres : Openverse · Wikimedia Commons',
         }),
       )
       toast('Photos trouvées et planche composée.')
@@ -319,8 +320,9 @@ export function MoodboardStudio({
               </button>
             </div>
             <span className="field-hint">
-              La première image sélectionnée sert de référence. L’atelier lit sa palette et son
-              ambiance, puis cherche des photos libres qui s’en approchent.
+              La première image sélectionnée sert de référence. Une IA visuelle, sur l’appareil,
+              comprend ce qu’elle montre, cherche des photos libres et garde celles qui lui
+              ressemblent vraiment.
             </span>
             <div className="moodboard-find-row">
               <button
@@ -336,7 +338,7 @@ export function MoodboardStudio({
             </div>
             {credits.length ? (
               <div className="moodboard-credits">
-                <span>Photos libres — Openverse / Creative Commons</span>
+                <span>Photos libres — Openverse · Wikimedia Commons</span>
                 <small>{credits.join(' · ')}</small>
               </div>
             ) : null}

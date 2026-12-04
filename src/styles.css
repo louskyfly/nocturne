@@ -3830,8 +3830,10 @@ input[type='range']::-moz-range-thumb {
 
 .moodboard-search-note {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.5px;
+  line-height: 1.45;
   color: var(--beige);
+  flex: 1 1 220px;
 }
 
 .moodboard-credits {

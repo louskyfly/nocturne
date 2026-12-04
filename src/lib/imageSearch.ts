@@ -1,53 +1,152 @@
+// Recherche visuelle par IA : l'atelier regarde vraiment l'image de référence.
+//
+// 1. CLIP (sur l'appareil) transforme la référence en vecteur visuel.
+// 2. Ce vecteur est comparé à un vocabulaire de ~260 concepts (sujets, styles,
+//    ambiances, lumières, saisons) pour savoir ce que montre l'image.
+// 3. Ces concepts (et les pensées de l'utilisateur) deviennent des requêtes
+//    Openverse et Wikimedia Commons.
+// 4. Chaque résultat est lui aussi passé dans CLIP puis classé par ressemblance
+//    réelle avec la référence ; les quasi-doublons sont écartés pour garder une
+//    planche variée.
+// 5. Un second tour explore les images « liées » aux meilleures trouvailles.
 import type { Asset } from '../types'
 import { extractPalette } from './moodboard'
 import { normalize, uid } from './utils'
-
-interface OpenverseResult {
-  id: string
-  title?: string
-  url?: string
-  thumbnail?: string
-  creator?: string
-  license?: string
-  license_version?: string
-  width?: number
-  height?: number
-  mature?: boolean
-  source?: string
-  category?: string
-  tags?: { name: string }[]
-  foreign_landing_url?: string
-}
-
-interface OpenverseResponse {
-  results: OpenverseResult[]
-}
 
 export interface FoundPhoto {
   asset: Asset
   creator: string
   license: string
   sourceUrl?: string
+  similarity: number
 }
 
 export interface VisualSearchResult {
   photos: FoundPhoto[]
   queries: string[]
   palette: string[]
+  concepts: string[]
 }
 
-const COLOR_NAMES: { name: string; hex: string; words: string[] }[] = [
-  { name: 'terracotta', hex: '#b76548', words: ['terracotta', 'clay', 'rust'] },
-  { name: 'beige', hex: '#d8c7b3', words: ['beige', 'sand', 'linen'] },
-  { name: 'ivory', hex: '#f4efe7', words: ['ivory', 'cream', 'white'] },
-  { name: 'ochre', hex: '#b08a4f', words: ['ochre', 'gold', 'honey'] },
-  { name: 'olive', hex: '#6a6746', words: ['olive', 'moss', 'green'] },
-  { name: 'sage', hex: '#7f8a75', words: ['sage', 'green'] },
-  { name: 'brown', hex: '#6d4d37', words: ['brown', 'wood', 'earth'] },
-  { name: 'charcoal', hex: '#2e2a24', words: ['charcoal', 'black', 'dark'] },
-  { name: 'stone', hex: '#a29a8d', words: ['stone', 'concrete', 'grey'] },
-  { name: 'plum', hex: '#663b4a', words: ['plum', 'burgundy'] },
-]
+export type SearchProgress = (message: string) => void
+
+// ---------------------------------------------------------------- IA (worker)
+
+let worker: Worker | null = null
+let requestId = 0
+const pending = new Map<
+  number,
+  { resolve: (value: (Float32Array | null)[]) => void; reject: (error: Error) => void; onProgress?: (loaded: number, total: number) => void }
+>()
+
+function getWorker(): Worker {
+  if (worker) return worker
+  worker = new Worker(new URL('./clipWorker.ts', import.meta.url), { type: 'module' })
+  worker.onmessage = (event: MessageEvent) => {
+    const data = event.data as
+      | { type: 'progress'; id: number; loaded: number; total: number }
+      | { type: 'done'; id: number; vectors?: (Float32Array | null)[] }
+      | { type: 'error'; id: number; message: string }
+    const entry = pending.get(data.id)
+    if (!entry) return
+    if (data.type === 'progress') {
+      entry.onProgress?.(data.loaded, data.total)
+      return
+    }
+    pending.delete(data.id)
+    if (data.type === 'done') entry.resolve(data.vectors ?? [])
+    else entry.reject(new Error(data.message))
+  }
+  worker.onerror = (event) => {
+    for (const entry of pending.values()) entry.reject(new Error(event.message || 'IA visuelle indisponible'))
+    pending.clear()
+    worker?.terminate()
+    worker = null
+  }
+  return worker
+}
+
+function call(
+  message: { type: 'load' } | { type: 'embed'; images: Blob[] },
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<(Float32Array | null)[]> {
+  const id = ++requestId
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, onProgress })
+    getWorker().postMessage({ ...message, id })
+  })
+}
+
+export function loadVisualAI(onProgress?: (loaded: number, total: number) => void) {
+  return call({ type: 'load' }, onProgress)
+}
+
+async function embedBlobs(blobs: Blob[]): Promise<(Float32Array | null)[]> {
+  return call({ type: 'embed', images: blobs })
+}
+
+function dot(a: Float32Array, b: Float32Array, offset = 0): number {
+  let sum = 0
+  for (let k = 0; k < a.length; k++) sum += a[k] * b[offset + k]
+  return sum
+}
+
+// ---------------------------------------------------------------- Concepts
+
+interface Concept {
+  category: 'subject' | 'style' | 'mood' | 'light' | 'season'
+  fr: string
+  en: string
+}
+
+let conceptsPromise: Promise<{ list: Concept[]; vectors: Float32Array; dim: number }> | null = null
+
+function loadConcepts() {
+  if (!conceptsPromise) {
+    const base = import.meta.env.BASE_URL
+    conceptsPromise = Promise.all([
+      fetch(`${base}ai/concepts.json`).then((response) => {
+        if (!response.ok) throw new Error('Vocabulaire visuel introuvable')
+        return response.json() as Promise<{ dim: number; concepts: Concept[] }>
+      }),
+      fetch(`${base}ai/concepts.bin`).then((response) => {
+        if (!response.ok) throw new Error('Vocabulaire visuel introuvable')
+        return response.arrayBuffer()
+      }),
+    ]).then(([meta, buffer]) => ({ list: meta.concepts, vectors: new Float32Array(buffer), dim: meta.dim }))
+    conceptsPromise.catch(() => {
+      conceptsPromise = null
+    })
+  }
+  return conceptsPromise
+}
+
+interface ScoredConcept extends Concept {
+  index: number
+  p: number
+}
+
+function readImage(
+  vector: Float32Array,
+  concepts: { list: Concept[]; vectors: Float32Array; dim: number },
+): Record<Concept['category'], ScoredConcept[]> {
+  const groups: Record<string, ScoredConcept[]> = {}
+  concepts.list.forEach((concept, index) => {
+    const score = dot(vector, concepts.vectors, index * concepts.dim) * 100
+    ;(groups[concept.category] ??= []).push({ ...concept, index, p: score })
+  })
+  for (const list of Object.values(groups)) {
+    const max = Math.max(...list.map((entry) => entry.p))
+    let total = 0
+    for (const entry of list) {
+      entry.p = Math.exp(entry.p - max)
+      total += entry.p
+    }
+    for (const entry of list) entry.p /= total
+    list.sort((a, b) => b.p - a.p)
+  }
+  return groups as Record<Concept['category'], ScoredConcept[]>
+}
 
 const THOUGHT_WORDS: Record<string, string> = {
   lumiere: 'light',
@@ -130,129 +229,207 @@ const THOUGHT_WORDS: Record<string, string> = {
   musique: 'music',
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const value = hex.replace('#', '')
-  return [
-    parseInt(value.slice(0, 2), 16),
-    parseInt(value.slice(2, 4), 16),
-    parseInt(value.slice(4, 6), 16),
-  ]
-}
-
-function colorDistance(a: string, b: string): number {
-  const [r1, g1, b1] = hexToRgb(a)
-  const [r2, g2, b2] = hexToRgb(b)
-  return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2)
-}
-
-function paletteWords(palette: string[]): string[] {
-  const words = new Set<string>()
-  for (const color of palette.slice(0, 3)) {
-    let best = COLOR_NAMES[0]
-    let bestDistance = Number.POSITIVE_INFINITY
-    for (const candidate of COLOR_NAMES) {
-      const distance = colorDistance(color, candidate.hex)
-      if (distance < bestDistance) {
-        best = candidate
-        bestDistance = distance
-      }
-    }
-    words.add(best.name)
-    if (best.name === 'brown') words.add('wood')
-    if (best.name === 'beige') words.add('linen')
-  }
-  return [...words]
-}
-
-function thoughtWords(thoughts: string): string[] {
+function thoughtConcepts(thoughts: string, list: Concept[]): number[] {
   const tokens = normalize(thoughts)
     .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
     .filter((word) => word.length > 2)
-  const words = new Set<string>()
-  for (const token of tokens) {
-    const translated = THOUGHT_WORDS[token]
-    if (translated) words.add(translated)
-  }
-  return [...words].slice(0, 6)
-}
-
-function brightnessWords(palette: string[]): string {
-  if (!palette.length) return 'natural light'
-  let total = 0
-  for (const color of palette) {
-    const [r, g, b] = hexToRgb(color)
-    total += (r + g + b) / 3
-  }
-  const average = total / palette.length
-  if (average > 185) return 'soft daylight airy'
-  if (average < 95) return 'moody low light'
-  return 'warm natural light'
-}
-
-export function buildSearchQueries(thoughts: string, palette: string[]): string[] {
-  const colors = paletteWords(palette)
-  const words = thoughtWords(thoughts)
-  const light = brightnessWords(palette)
-  const candidates = [
-    `${colors[0] ?? 'natural'} texture`,
-    [words[0], 'texture'].filter(Boolean).join(' '),
-    [colors[0], colors[1], 'material'].filter(Boolean).join(' '),
-    [words[0], words[1], 'material'].filter(Boolean).join(' '),
-    [colors[1], 'fabric'].filter(Boolean).join(' '),
-    [colors[0], 'wall'].filter(Boolean).join(' '),
-    [light, colors[0]].filter(Boolean).join(' '),
-  ]
-    .map((query) => query.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-  return [...new Set(candidates)].slice(0, 5)
-}
-
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, {
-    signal,
-    headers: {
-      Accept: 'application/json',
-    },
+  if (!tokens.length) return []
+  const english = new Set(tokens.map((token) => THOUGHT_WORDS[token]).filter(Boolean))
+  const matches: number[] = []
+  list.forEach((concept, index) => {
+    const fr = normalize(concept.fr).split(/[\s’'-]+/)
+    const en = concept.en.split(/\s+/)
+    if (tokens.some((token) => fr.includes(token)) || en.some((word) => english.has(word))) matches.push(index)
   })
-  if (!response.ok) throw new Error(`Recherche visuelle indisponible (${response.status})`)
+  return matches.slice(0, 8)
+}
+
+// ---------------------------------------------------------------- Sources
+
+interface Candidate {
+  key: string
+  thumb: string
+  large: string
+  title: string
+  creator: string
+  license: string
+  sourceUrl?: string
+  openverseId?: string
+  vector?: Float32Array
+  blob?: Blob
+  score?: number
+  similarity?: number
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error(`Recherche indisponible (${response.status})`)
   return (await response.json()) as T
 }
 
-const PEOPLE_TAGS = [
-  'people', 'person', 'woman', 'women', 'man', 'men', 'girl', 'boy', 'child',
-  'portrait', 'model', 'nude', 'lingerie', 'body', 'human', 'face',
-]
-const ANIMAL_TAGS = ['dog', 'cat', 'animal', 'pet', 'wildlife', 'bird', 'horse', 'insect']
-const BAD_TAGS = [
-  'logo', 'screenshot', 'poster', 'map', 'diagram', 'chart', 'text', 'clipart',
-  'fashion', 'hairstyle', 'hair', 'makeup', 'beauty', 'jewelry', 'bride',
-  'wedding', 'trends', 'trend', 'style', 'model', 'glamour', 'cosmetic',
-]
+interface OpenverseResult {
+  id: string
+  title?: string
+  thumbnail?: string
+  creator?: string
+  license?: string
+  width?: number
+  height?: number
+  mature?: boolean
+  foreign_landing_url?: string
+}
 
-async function searchQuery(query: string, limit: number, thoughts: string): Promise<OpenverseResult[]> {
+function fromOpenverse(results: OpenverseResult[]): Candidate[] {
+  return results
+    .filter((result) => result.thumbnail && !result.mature && (result.width ?? 999) >= 500)
+    .map((result) => ({
+      key: `ov:${result.id}`,
+      thumb: result.thumbnail!,
+      large: result.thumbnail!,
+      title: result.title ?? '',
+      creator: result.creator?.trim() || 'Auteur inconnu',
+      license: result.license ? `CC ${result.license.toUpperCase()}` : 'CC',
+      sourceUrl: result.foreign_landing_url,
+      openverseId: result.id,
+    }))
+}
+
+async function searchOpenverse(query: string): Promise<Candidate[]> {
   const params = new URLSearchParams({
     q: query,
-    page_size: String(limit),
+    page_size: '20',
     mature: 'false',
-    license: 'cc0,pdm,by,by-sa,by-nc,by-nc-sa',
+    category: 'photograph',
   })
-  const data = await fetchJson<OpenverseResponse>(`https://api.openverse.org/v1/images/?${params.toString()}`)
-  const thoughtText = normalize(thoughts)
-  const allowPeople = PEOPLE_TAGS.some((word) => thoughtText.includes(word))
-  const allowAnimals = ANIMAL_TAGS.some((word) => thoughtText.includes(word))
-  return (data.results ?? []).filter((result) => {
-    if (!result.thumbnail || result.mature) return false
-    if (result.width && result.width < 600) return false
-    if (result.height && result.height < 400) return false
-    if (result.category && result.category !== 'photograph') return false
-    const tags = (result.tags ?? []).map((tag) => normalize(tag.name)).join(' ')
-    const text = normalize(`${result.title ?? ''} ${tags}`)
-    if (BAD_TAGS.some((word) => text.includes(word))) return false
-    if (!allowPeople && PEOPLE_TAGS.some((word) => text.includes(word))) return false
-    if (!allowAnimals && ANIMAL_TAGS.some((word) => text.includes(word))) return false
-    return true
+  const data = await fetchJson<{ results: OpenverseResult[] }>(`https://api.openverse.org/v1/images/?${params}`)
+  return fromOpenverse(data.results ?? [])
+}
+
+async function relatedOpenverse(id: string): Promise<Candidate[]> {
+  const data = await fetchJson<{ results: OpenverseResult[] }>(`https://api.openverse.org/v1/images/${id}/related/`)
+  return fromOpenverse(data.results ?? [])
+}
+
+interface CommonsPage {
+  pageid: number
+  title: string
+  imageinfo?: {
+    thumburl?: string
+    mime?: string
+    width?: number
+    descriptionurl?: string
+    extmetadata?: Record<string, { value?: string }>
+  }[]
+}
+
+function stripHtml(value?: string): string {
+  return (value ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+}
+
+async function searchCommons(query: string): Promise<Candidate[]> {
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    origin: '*',
+    generator: 'search',
+    gsrsearch: `${query} filetype:bitmap`,
+    gsrnamespace: '6',
+    gsrlimit: '20',
+    prop: 'imageinfo',
+    iiprop: 'url|mime|size|extmetadata',
+    iiextmetadatafilter: 'Artist|LicenseShortName',
+    iiurlwidth: '400',
   })
+  const data = await fetchJson<{ query?: { pages?: Record<string, CommonsPage> } }>(
+    `https://commons.wikimedia.org/w/api.php?${params}`,
+  )
+  return Object.values(data.query?.pages ?? {}).flatMap((page) => {
+    const info = page.imageinfo?.[0]
+    if (!info?.thumburl || !/jpeg|png|webp/.test(info.mime ?? '') || (info.width ?? 0) < 600) return []
+    const meta = info.extmetadata ?? {}
+    return [
+      {
+        key: `wm:${page.pageid}`,
+        thumb: info.thumburl,
+        large: info.thumburl.replace(/\/400px-/, '/1200px-'),
+        title: page.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''),
+        creator: stripHtml(meta.Artist?.value).slice(0, 60) || 'Wikimedia Commons',
+        license: stripHtml(meta.LicenseShortName?.value) || 'Licence libre',
+        sourceUrl: info.descriptionurl,
+      },
+    ]
+  })
+}
+
+async function fetchBlob(url: string): Promise<Blob | null> {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) return null
+    const blob = await response.blob()
+    return blob.type.startsWith('image/') ? blob : null
+  } catch {
+    return null
+  }
+}
+
+async function embedCandidates(candidates: Candidate[], onEach?: (done: number) => void) {
+  let done = 0
+  const queue = [...candidates]
+  const workers = Array.from({ length: 3 }, async () => {
+    while (queue.length) {
+      const batch = queue.splice(0, 8)
+      const blobs = await Promise.all(batch.map((candidate) => fetchBlob(candidate.thumb)))
+      const ready = batch.filter((_, index) => blobs[index])
+      const vectors = await embedBlobs(blobs.filter((blob): blob is Blob => Boolean(blob)))
+      ready.forEach((candidate, index) => {
+        candidate.blob = blobs[batch.indexOf(candidate)] ?? undefined
+        candidate.vector = vectors[index] ?? undefined
+      })
+      done += batch.length
+      onEach?.(done)
+    }
+  })
+  await Promise.all(workers)
+}
+
+// ---------------------------------------------------------------- Sélection
+
+function scoreAll(candidates: Candidate[], reference: Float32Array, intent: Float32Array | null) {
+  for (const candidate of candidates) {
+    if (!candidate.vector) continue
+    const similarity = dot(reference, candidate.vector)
+    candidate.similarity = similarity
+    candidate.score = intent ? 0.78 * similarity + 0.22 * dot(intent, candidate.vector) : similarity
+  }
+}
+
+// Maximal Marginal Relevance : proche de la référence, mais pas de doublons.
+function pickDiverse(candidates: Candidate[], limit: number): Candidate[] {
+  const pool = candidates
+    .filter((candidate) => candidate.vector && candidate.score !== undefined && (candidate.similarity ?? 0) < 0.965)
+    .sort((a, b) => b.score! - a.score!)
+    .slice(0, 60)
+  const chosen: Candidate[] = []
+  while (chosen.length < limit && pool.length) {
+    let bestIndex = 0
+    let best = Number.NEGATIVE_INFINITY
+    pool.forEach((candidate, index) => {
+      const redundancy = chosen.length
+        ? Math.max(...chosen.map((other) => dot(candidate.vector!, other.vector!)))
+        : 0
+      if (redundancy > 0.93) return
+      if (chosen.filter((other) => other.creator === candidate.creator).length >= 2) return
+      const value = 0.8 * candidate.score! - 0.2 * redundancy
+      if (value > best) {
+        best = value
+        bestIndex = index
+      }
+    })
+    if (best === Number.NEGATIVE_INFINITY) break
+    chosen.push(pool.splice(bestIndex, 1)[0])
+  }
+  return chosen
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -264,84 +441,143 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   })
 }
 
-async function downloadResult(result: OpenverseResult): Promise<FoundPhoto | null> {
-  if (!result.thumbnail) return null
+async function toPhoto(candidate: Candidate): Promise<FoundPhoto | null> {
+  const blob = (candidate.large !== candidate.thumb ? await fetchBlob(candidate.large) : null) ?? candidate.blob
+  if (!blob) return null
   try {
-    const response = await fetch(result.thumbnail)
-    if (!response.ok) return null
-    const blob = await response.blob()
-    if (!blob.type.startsWith('image/')) return null
     const dataUrl = await blobToDataUrl(blob)
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
       const element = new Image()
       element.onload = () => resolve(element)
-      element.onerror = () => reject(new Error('Image Openverse illisible'))
+      element.onerror = () => reject(new Error('Image illisible'))
       element.src = dataUrl
     })
-    const creator = result.creator?.trim() || 'Auteur inconnu'
-    const license = result.license ? result.license.toUpperCase() : 'CC'
     return {
       asset: {
         id: uid('asset'),
         dataUrl,
         width: image.naturalWidth,
         height: image.naturalHeight,
-        name: `Openverse — ${creator}`,
+        name: `${candidate.title.slice(0, 60)} — ${candidate.creator}`,
         createdAt: new Date().toISOString(),
       },
-      creator,
-      license,
-      sourceUrl: result.foreign_landing_url,
+      creator: candidate.creator,
+      license: candidate.license,
+      sourceUrl: candidate.sourceUrl,
+      similarity: candidate.similarity ?? 0,
     }
   } catch {
     return null
   }
 }
 
+function buildQueries(groups: Record<Concept['category'], ScoredConcept[]>, thoughts: Concept[]): string[] {
+  const subjects = groups.subject.filter((entry, index) => index === 0 || entry.p > 0.1).slice(0, 3)
+  const main = subjects[0].en
+  const mood = groups.mood[0]
+  const light = groups.light[0]
+  const style = groups.style[0]
+  const queries = [
+    main,
+    ...thoughts.slice(0, 2).map((concept) => `${concept.en} ${main}`),
+    light.p > 0.18 ? `${main} ${light.en}` : '',
+    mood.p > 0.18 ? `${mood.en.split(' ')[0]} ${main}` : '',
+    style.p > 0.18 ? `${style.en} ${main}` : '',
+    ...subjects.slice(1).map((entry) => entry.en),
+    ...thoughts.slice(2, 4).map((concept) => concept.en),
+  ]
+  return [...new Set(queries.map((query) => query.trim()).filter(Boolean))].slice(0, 7)
+}
+
 export async function findPhotosFromReference(
   reference: Asset,
   thoughts: string,
   limit = 8,
+  onProgress: SearchProgress = () => {},
 ): Promise<VisualSearchResult> {
-  const palette = await extractPalette([reference])
-  const queries = buildSearchQueries(thoughts, palette)
-  const seen = new Set<string>()
-  const results: OpenverseResult[] = []
-  for (const query of queries) {
-    try {
-      const found = await searchQuery(query, 12, thoughts)
-      for (const result of found) {
-        if (seen.has(result.id)) continue
-        seen.add(result.id)
-        results.push(result)
-        if (results.length >= 24) break
+  onProgress('Préparation de l’IA visuelle…')
+  let shown = 0
+  const [concepts] = await Promise.all([
+    loadConcepts(),
+    loadVisualAI((loaded, total) => {
+      if (total > 0) {
+        shown = Math.max(shown, Math.min(99, Math.round((loaded / total) * 100)))
+        const percent = shown
+        onProgress(`Téléchargement de l’IA visuelle (1re fois seulement) · ${percent} %`)
       }
-    } catch {
-      // On garde les résultats des autres requêtes.
+    }),
+  ])
+
+  onProgress('L’IA observe la référence…')
+  const referenceBlob = await (await fetch(reference.dataUrl)).blob()
+  const [referenceVector] = await embedBlobs([referenceBlob])
+  if (!referenceVector) throw new Error('L’IA n’a pas pu lire cette image.')
+
+  const groups = readImage(referenceVector, concepts)
+  const thoughtIndexes = thoughtConcepts(thoughts, concepts.list)
+  const thoughtList = thoughtIndexes.map((index) => concepts.list[index])
+  let intent: Float32Array | null = null
+  if (thoughtIndexes.length) {
+    intent = new Float32Array(concepts.dim)
+    for (const index of thoughtIndexes) {
+      for (let k = 0; k < concepts.dim; k++) intent[k] += concepts.vectors[index * concepts.dim + k]
     }
-    if (results.length >= 24) break
+    const norm = Math.sqrt(dot(intent, intent)) || 1
+    for (let k = 0; k < intent.length; k++) intent[k] /= norm
   }
 
-  const candidates = await Promise.all(results.slice(0, 18).map((result) => downloadResult(result)))
-  const scored: { photo: FoundPhoto; score: number }[] = []
-  for (const photo of candidates) {
-    if (!photo) continue
-    const colors = await extractPalette([photo.asset])
-    let total = 0
-    for (const referenceColor of palette) {
-      let closest = Number.POSITIVE_INFINITY
-      for (const color of colors) {
-        closest = Math.min(closest, colorDistance(referenceColor, color))
-      }
-      total += closest
-    }
-    scored.push({ photo, score: total / Math.max(1, palette.length) })
+  const seen = [
+    groups.subject[0],
+    ...groups.subject.slice(1, 3).filter((entry) => entry.p > 0.1),
+    groups.style[0].p > 0.18 ? groups.style[0] : null,
+    groups.mood[0].p > 0.18 ? groups.mood[0] : null,
+    groups.light[0].p > 0.2 ? groups.light[0] : null,
+    groups.season[0].p > 0.5 ? groups.season[0] : null,
+  ]
+    .filter((entry): entry is ScoredConcept => Boolean(entry))
+    .map((entry) => entry.fr)
+  onProgress(`L’IA voit : ${seen.join(', ')}`)
+
+  const queries = buildQueries(groups, thoughtList)
+  const pool = new Map<string, Candidate>()
+  const add = (list: Candidate[]) => {
+    for (const candidate of list) if (!pool.has(candidate.key)) pool.set(candidate.key, candidate)
   }
-  scored.sort((a, b) => a.score - b.score)
-  const coherent = scored.filter((entry) => entry.score < 118)
-  const selected = (coherent.length >= 4 ? coherent : scored).slice(0, limit).map((entry) => entry.photo)
-  if (!selected.length) {
-    throw new Error('Aucune photo libre trouvée pour cette ambiance. Essayez d’autres mots.')
+  await Promise.all(
+    queries.flatMap((query, index) => [
+      searchOpenverse(query).then(add).catch(() => {}),
+      index < 4 ? searchCommons(query).then(add).catch(() => {}) : Promise.resolve(),
+    ]),
+  )
+  const firstRound = [...pool.values()].slice(0, 110)
+  if (!firstRound.length) throw new Error('Aucune image trouvée en ligne pour le moment. Réessayez dans un instant.')
+
+  await embedCandidates(firstRound, (done) =>
+    onProgress(`L’IA compare ${Math.min(done, firstRound.length)} / ${firstRound.length} images à la référence…`),
+  )
+  scoreAll(firstRound, referenceVector, intent)
+
+  // Second tour : les images « liées » aux meilleures trouvailles Openverse.
+  const leaders = firstRound
+    .filter((candidate) => candidate.openverseId && candidate.score !== undefined)
+    .sort((a, b) => b.score! - a.score!)
+    .slice(0, 3)
+  const before = new Set(pool.keys())
+  await Promise.all(leaders.map((leader) => relatedOpenverse(leader.openverseId!).then(add).catch(() => {})))
+  const secondRound = [...pool.values()].filter((candidate) => !before.has(candidate.key)).slice(0, 32)
+  if (secondRound.length) {
+    await embedCandidates(secondRound, (done) =>
+      onProgress(`Exploration d’images voisines · ${Math.min(done, secondRound.length)} / ${secondRound.length}`),
+    )
+    scoreAll(secondRound, referenceVector, intent)
   }
-  return { photos: selected, queries, palette }
+
+  const chosen = pickDiverse([...pool.values()], limit + 2)
+  onProgress('Récupération des photos en bonne qualité…')
+  const photos = (await Promise.all(chosen.map((candidate) => toPhoto(candidate))))
+    .filter((photo): photo is FoundPhoto => Boolean(photo))
+    .slice(0, limit)
+  if (!photos.length) throw new Error('Aucune photo assez proche trouvée. Essayez une autre référence.')
+  const palette = await extractPalette([reference])
+  return { photos, queries, palette, concepts: seen }
 }
