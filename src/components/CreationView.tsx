@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   Copy,
+  Download,
   ImagePlus,
   Lightbulb,
   LayoutGrid,
@@ -24,7 +25,7 @@ import {
 } from '../lib/creationStore'
 import { MoodboardSheet } from './MoodboardSheet'
 import { Modal, useToast } from './Ui'
-import { cx, formatUpdated, normalize } from '../lib/utils'
+import { cx, downloadBlob, formatUpdated, normalize } from '../lib/utils'
 
 type Filter = 'all' | 'pinned' | CardKind
 
@@ -109,6 +110,21 @@ export function CreationView({ onOpenNotebook }: { onOpenNotebook: (id: string) 
     toast(ok ? 'Copié.' : 'Copie impossible.', ok ? 'success' : 'error')
   }
 
+  const exportCreation = () => {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      cards: creation.cards,
+      images: Object.values(creation.images),
+    }
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' })
+    downloadBlob(blob, `nocturne-creation-${new Date().toISOString().slice(0, 10)}.json`)
+    toast(
+      `${creation.cards.length} cartes exportées, images comprises.`,
+      'success',
+    )
+  }
+
   return (
     <div className="creation">
       <header className="creation-head">
@@ -143,6 +159,14 @@ export function CreationView({ onOpenNotebook }: { onOpenNotebook: (id: string) 
               <em>{counts[item.id]}</em>
             </button>
           ))}
+        </div>
+        <div className="creation-export">
+          <button type="button" className="btn btn-outline" onClick={exportCreation}>
+            <Download size={15} strokeWidth={1.7} /> Exporter mes prompts et idées
+          </button>
+          <span>
+            {creation.cards.length} cartes, images comprises · fichier JSON
+          </span>
         </div>
       </header>
 

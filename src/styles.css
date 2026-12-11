@@ -7176,6 +7176,19 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.6;
 }
 
+.creation-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.creation-export span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .creation-grid {
   columns: 4 240px;
   column-gap: 14px;
